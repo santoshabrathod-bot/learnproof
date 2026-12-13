@@ -231,3 +231,21 @@ select set_config('request.jwt.claim.sub', :'eo', false);
 set role authenticated;
 select t.ok((select count(*) = 0 from assessment_results) and (select count(*) = 0 from assessment_reviews), 'teacher access ends when the parent ends the enrolment');
 reset role;
+
+-- ===== Written feedback =====
+select set_config('request.jwt.claim.sub', :'ao', false);
+set role authenticated;
+select t.fails(format($$select public.save_review_feedback(%L, '[]'::jsonb, 'm', 'p')$$, :'a'), 'unrelated parent cannot save feedback');
+reset role;
+select set_config('request.jwt.claim.sub', :'ap', false);
+set role authenticated;
+select public.save_review_feedback(:'a', '[{"n":1,"question_id":"x","text":"t","status":"validated"}]'::jsonb, 'model-x', 'fb-v1');
+select public.save_review_feedback(:'a', '[{"n":2,"question_id":"y","text":"t","status":"needs_review"}]'::jsonb, 'model-y', 'fb-v1');
+select t.ok((select count(*) = 1 and bool_and(model = 'model-x') from review_feedback), 'feedback is saved once and the second save is ignored');
+select t.fails($$update review_feedback set model = 'z'$$, 'feedback is append-only');
+select t.fails($$insert into review_feedback (assessment_id, student_id, topic_id, items, model, prompt_version, validation_status) select assessment_id, student_id, topic_id, items, 'm', 'p', 'validated' from review_feedback$$, 'feedback cannot be written directly');
+reset role;
+select set_config('request.jwt.claim.sub', :'ao', false);
+set role authenticated;
+select t.ok((select count(*) = 0 from review_feedback), 'unrelated parent cannot read feedback');
+reset role;
