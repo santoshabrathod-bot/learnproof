@@ -101,7 +101,7 @@ select t.ok((select (dimension_scores->'independent_execution'->>'score')::numer
 select t.ok((select overall_score = 72.5 from assessment_results where id = :'res'), 'overall score is the weighted mean (72.5)');
 select t.ok((select band = 'Strong competency' from assessment_results where id = :'res'), 'band follows configured thresholds');
 select t.ok((select overall_low < overall_score and overall_high > overall_score from assessment_results where id = :'res'), 'a range surrounds the point estimate');
-select t.ok((select overall_high - overall_low >= 20 from assessment_results where id = :'res'), 'with 12 items the range is honestly wide');
+select t.ok((select overall_high - overall_low between 20 and 40 from assessment_results where id = :'res'), 'with 12 items the range is honestly wide');
 select t.ok((select band_low <> band_high from assessment_results where id = :'res'), 'report shows more than one possible band');
 select t.ok((select evidence = 'initial' and uses_unreviewed from assessment_results where id = :'res'), 'result is flagged as using unreviewed questions');
 select t.ok((select jsonb_array_length(misconceptions) = 2 from assessment_results where id = :'res'), 'two distinct misconceptions detected');
