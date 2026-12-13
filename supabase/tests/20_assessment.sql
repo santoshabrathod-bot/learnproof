@@ -197,3 +197,37 @@ select set_config('request.jwt.claim.sub', :'ap', false);
 set role authenticated;
 select t.ok((select count(*) = 0 from assessment_reviews where assessment_id = :'live'), 'parent also sees no review for an active assessment');
 reset role;
+
+-- ===== Teacher access to the report and review (through an enrolment the parent agreed to) =====
+insert into auth.users (email, raw_user_meta_data) values
+  ('ao2@test', '{"role":"educator","full_name":"Report Owner"}'),
+  ('ot2@test', '{"role":"educator","full_name":"Other Educator"}');
+select id as eo from auth.users where email = 'ao2@test' \gset
+select id as eother from auth.users where email = 'ot2@test' \gset
+select set_config('request.jwt.claim.sub', :'eo', false);
+set role authenticated;
+select public.create_institution('Report Centre', 'Pune') as inst2 \gset
+select public.create_institution_invite(:'inst2', 'student') as scode2 \gset
+select t.ok((select count(*) = 0 from assessment_results), 'centre sees no report before the parent shares');
+reset role;
+select set_config('request.jwt.claim.sub', :'ap', false);
+set role authenticated;
+select public.redeem_student_invite(:'scode2', :'child', :'pv') as enr2 \gset
+reset role;
+select set_config('request.jwt.claim.sub', :'eo', false);
+set role authenticated;
+select t.ok((select count(*) = 1 from assessment_results), 'teacher sees the report after the parent shares');
+select t.ok((select count(*) = 1 from assessment_reviews), 'teacher sees the question review');
+reset role;
+select set_config('request.jwt.claim.sub', :'eother', false);
+set role authenticated;
+select t.ok((select count(*) = 0 from assessment_results) and (select count(*) = 0 from assessment_reviews), 'an unrelated educator sees neither');
+reset role;
+select set_config('request.jwt.claim.sub', :'ap', false);
+set role authenticated;
+select public.end_enrollment(:'enr2');
+reset role;
+select set_config('request.jwt.claim.sub', :'eo', false);
+set role authenticated;
+select t.ok((select count(*) = 0 from assessment_results) and (select count(*) = 0 from assessment_reviews), 'teacher access ends when the parent ends the enrolment');
+reset role;

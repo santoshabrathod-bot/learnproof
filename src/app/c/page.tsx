@@ -8,6 +8,8 @@ import {
 } from "@/components/forms";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/auth";
+import { getResults } from "@/lib/assessment";
+import Link from "next/link";
 
 export const metadata: Metadata = { title: "Centre" };
 
@@ -48,6 +50,7 @@ export default async function CentreHome() {
   }
   const inst = membership.institutions;
   const isOwner = membership.role === "owner";
+  const results = await getResults();
   const [{ data: batches }, { data: team }, { data: enrolments }] =
     await Promise.all([
       supabase
@@ -65,13 +68,14 @@ export default async function CentreHome() {
         >(),
       supabase
         .from("student_enrollments")
-        .select("id, batch_id, students(full_name, class_level)")
+        .select("id, batch_id, student_id, students(full_name, class_level)")
         .eq("institution_id", inst.id)
         .eq("status", "active")
         .returns<
           {
             id: string;
             batch_id: string | null;
+            student_id: string;
             students: { full_name: string; class_level: number } | null;
           }[]
         >(),
@@ -97,7 +101,9 @@ export default async function CentreHome() {
             </EmptyState>
           ) : (
             <ul className="divide-y divide-line">
-              {enrolments.map((e) => (
+              {enrolments.map((e) => {
+                const latest = results.find((x) => x.student_id === e.student_id);
+                return (
                 <li key={e.id} className="py-2 text-sm">
                   <p className="font-medium">
                     {e.students?.full_name ?? "Student"}
@@ -106,10 +112,18 @@ export default async function CentreHome() {
                     Class {e.students?.class_level} ·{" "}
                     {batches?.find((b) => b.id === e.batch_id)?.name ??
                       "No batch"}{" "}
-                    · no assessments yet
+                    ·{" "}
+                    {latest ? (
+                      <Link href={`/c/reports/${latest.id}`} className="font-medium text-accent underline">
+                        Latest report
+                      </Link>
+                    ) : (
+                      "no assessments yet"
+                    )}
                   </p>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </Card>
