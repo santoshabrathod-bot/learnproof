@@ -106,6 +106,55 @@ select t.ok((select band_low <> band_high from assessment_results where id = :'r
 select t.ok((select evidence = 'initial' and uses_unreviewed from assessment_results where id = :'res'), 'result is flagged as using unreviewed questions');
 select t.ok((select jsonb_array_length(misconceptions) = 2 from assessment_results where id = :'res'), 'two distinct misconceptions detected');
 select t.ok((select exists (select 1 from jsonb_array_elements(misconceptions) m where m->>'code' = 'mf_multiply_makes_bigger' and (m->>'times')::int = 2) from assessment_results where id = :'res'), 'repeated misconception is counted twice');
+-- Review: frozen when the report is generated.
+select t.ok((select jsonb_array_length(items) = 12 from assessment_reviews where assessment_id = :'a'), 'review holds all 12 questions');
+select t.ok((select array_agg((i->>'question_id')::uuid order by (i->>'n')::int) = x.blueprint
+             from assessment_reviews v, jsonb_array_elements(v.items) i, assessments x
+             where v.assessment_id = :'a' and x.id = v.assessment_id group by x.blueprint), 'review keeps the original question order');
+select t.ok((select count(*) filter (where i->>'status' = 'correct') = 9 and count(*) filter (where i->>'status' = 'incorrect') = 3
+             from assessment_reviews v, jsonb_array_elements(v.items) i where v.assessment_id = :'a'), '9 correct and 3 incorrect are recorded');
+select t.ok((select bool_and(i->>'correct_answer' is not null and jsonb_array_length(i->'steps') > 0)
+             from assessment_reviews v, jsonb_array_elements(v.items) i where v.assessment_id = :'a'), 'every question has a correct answer and worked steps');
+select t.ok((select count(*) = 4 from assessment_reviews v, jsonb_array_elements(v.items) i where v.assessment_id = :'a' and i->>'validation' = 'validated'), 'the four calculation questions are validated by the engine');
+select t.ok((select count(*) = 8 from assessment_reviews v, jsonb_array_elements(v.items) i where v.assessment_id = :'a' and i->>'validation' = 'authored'), 'the other eight carry authored solutions awaiting teacher review');
+select t.ok((select exists (select 1 from assessment_reviews v, jsonb_array_elements(v.items) i
+             where v.assessment_id = :'a' and i->>'student_answer' = '5/12' and i->>'mistake' like '%adding the tops%'
+               and i->'steps'->0->>'text' = '2 × 3 = 6')), 'a wrong typed answer gets a mistake explanation and the worked steps');
+select t.ok((select review_unlocked_at is not null from assessments where id = :'a'), 'review access is persisted on the assessment');
+reset role;
+
+-- The engine itself.
+select t.ok(public.fraction_product_steps('2/3', '3/4')->>'answer' = '1/2', '2/3 x 3/4 = 1/2');
+select t.ok(public.fraction_product_steps('1/2', '1/3')->>'answer' = '1/6', '1/2 x 1/3 = 1/6');
+select t.ok(public.fraction_product_steps('3/4', '8/9')->>'answer' = '2/3', '3/4 x 8/9 = 2/3');
+select t.ok(jsonb_array_length(public.fraction_product_steps('1/2', '1/2')->'steps') = 4 and public.fraction_product_steps('1/2', '1/2')->>'answer' = '1/4', 'no-simplify case still has 4 steps');
+select t.ok(public.fraction_product_steps('1/0', '1/2') is null, 'a zero denominator is refused');
+
+-- A solution that disagrees with the approved answer is not shown as fact.
+with q as (
+  insert into questions (topic_id, dimension, difficulty, qtype, prompt, status, authored_by)
+  values (:'frac_topic', 'application', 2, 'fraction', 'Broken test question about 2/3 x 3/5 ?', 'retired', 'admin') returning id)
+insert into question_keys (question_id, correct, solution_spec)
+  select id, '1/2', '{"kind":"fraction_product","operands":["2/3","3/5"]}' from q;
+select id as broken from questions where prompt like 'Broken test question%' \gset
+insert into assessments (student_id, topic_id, status, blueprint, uses_unreviewed, completed_at)
+  values (:'child', :'frac_topic', 'completed', array[:'broken'::uuid], false, now()) returning id as broken_a \gset
+insert into assessment_responses (assessment_id, question_id, answer, is_correct) values (:'broken_a', :'broken', '1/2', true);
+select t.ok((select i->>'validation' = 'needs_review' and jsonb_array_length(i->'steps') = 0
+             from jsonb_array_elements(public.build_review(:'broken_a')) i), 'a solution that fails the check is flagged for manual review and hidden');
+
+-- Review rows are append-only.
+select t.fails($$update assessment_reviews set items = '[]'$$, 'reviews are append-only');
+select t.fails($$delete from assessment_reviews$$, 'reviews cannot be deleted');
+
+-- Who can read a review.
+select set_config('request.jwt.claim.sub', :'ap', false);
+set role authenticated;
+select t.ok((select count(*) = 1 from assessment_reviews where assessment_id = :'a'), 'linked parent can read the review');
+reset role;
+select set_config('request.jwt.claim.sub', :'ao', false);
+set role authenticated;
+select t.ok((select count(*) = 0 from assessment_reviews), 'unrelated parent cannot read any review');
 reset role;
 
 -- Results are append-only, even for the owner.
@@ -132,4 +181,19 @@ reset role;
 -- The new function is not exposed to anonymous callers.
 set role anon;
 select t.fails($$select public.next_question(gen_random_uuid())$$, 'anonymous cannot call assessment functions');
+reset role;
+
+-- During an active assessment nothing about answers or solutions is readable.
+insert into app_config (key, version, value) values ('assessment.allow_unreviewed_questions', 3, 'true');
+select set_config('request.jwt.claim.sub', :'ak', false);
+set role authenticated;
+select public.start_assessment(:'child', :'frac_topic') as live \gset
+select t.ok((select count(*) = 0 from assessment_reviews where assessment_id = :'live'), 'no review exists while the assessment is active');
+select t.ok((select count(*) = 0 from question_keys), 'student cannot read answer keys during an assessment');
+select t.ok(not (public.next_question(:'live')::text ~* 'correct|solution|steps|explanation'), 'the question payload carries no answer or solution');
+select t.fails(format($$select public.finish_assessment(%L)$$, :'live'), 'cannot finish before answering everything, so no review can be forced');
+reset role;
+select set_config('request.jwt.claim.sub', :'ap', false);
+set role authenticated;
+select t.ok((select count(*) = 0 from assessment_reviews where assessment_id = :'live'), 'parent also sees no review for an active assessment');
 reset role;
