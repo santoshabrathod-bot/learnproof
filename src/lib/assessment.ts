@@ -80,3 +80,43 @@ export type NextQuestion =
         options: { id: string; text: string }[] | null;
       };
     };
+
+export type ReviewItem = {
+  n: number;
+  question_id: string;
+  prompt: string;
+  qtype: "mcq" | "fraction";
+  options: { id: string; text: string }[] | null;
+  dimension: string;
+  difficulty: number | null;
+  student_answer: string | null;
+  correct_answer: string | null;
+  status: "correct" | "incorrect";
+  evidence: string;
+  steps: { title: string; text: string }[];
+  explanation: string | null;
+  mistake: string | null;
+  misconception: { code: string; title: string; suspected: string | null } | null;
+  validation: "validated" | "authored" | "needs_review";
+  rubric_version: number;
+};
+
+export type ReviewRow = {
+  assessment_id: string;
+  items: ReviewItem[];
+  rubric_version: number;
+  generator: string;
+  validation_status: "validated" | "needs_review";
+  generated_at: string;
+};
+
+// The frozen question-by-question review. Row-level security decides who may read it.
+export async function getReview(assessmentId: string): Promise<ReviewRow | null> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("assessment_reviews")
+    .select("assessment_id, items, rubric_version, generator, validation_status, generated_at")
+    .eq("assessment_id", assessmentId)
+    .maybeSingle<ReviewRow>();
+  return data ?? null;
+}

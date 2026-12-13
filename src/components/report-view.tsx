@@ -2,7 +2,8 @@ import Link from "next/link";
 import { InfoTip } from "@/components/info-tip";
 import { PrintButton } from "@/components/print-button";
 import { Card } from "@/components/ui";
-import type { ResultRow } from "@/lib/assessment";
+import { ReviewSection, type ReportRole } from "@/components/review-section";
+import type { ResultRow, ReviewRow } from "@/lib/assessment";
 import {
   DIMENSIONS,
   EVIDENCE_LABEL,
@@ -125,10 +126,14 @@ function SkillRow({ label, hint, tip, d }: { label: string; hint: string; tip: s
 
 export function ReportView({
   r,
+  review,
+  role,
   backHref,
   crumbs,
 }: {
   r: ResultRow;
+  review: ReviewRow | null;
+  role: ReportRole;
   backHref: string;
   crumbs: { href: string; label: string }[];
 }) {
@@ -256,7 +261,7 @@ export function ReportView({
                         <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent">
                           {i + 1}
                         </span>
-                        {m.title}
+                        {review?.items.find((i) => i.misconception?.code === m.code)?.misconception?.suspected ?? m.title}
                       </p>
                       <Chip className={PRIORITY_STYLE[p.level]}>{p.label}</Chip>
                     </div>
@@ -264,6 +269,15 @@ export function ReportView({
                     <p className="mt-1 text-xs text-muted">
                       {gapEvidence(m.times)} · seen in {m.times === 1 ? "1 answer" : `${m.times} answers`}
                     </p>
+                    <details className="mt-2 text-sm">
+                      <summary className="cursor-pointer font-medium text-accent">Why we identified this</summary>
+                      <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">
+                        {(review?.items.filter((i) => i.misconception?.code === m.code) ?? []).map((i) => (
+                          <li key={i.question_id}>Question {i.n}: {i.evidence}</li>
+                        ))}
+                        {!review && <li>The detailed evidence is not available for this report.</li>}
+                      </ul>
+                    </details>
                   </li>
                 );
               })}
@@ -271,6 +285,8 @@ export function ReportView({
           )}
         </Card>
       </div>
+
+      <ReviewSection review={review} role={role} />
 
       <Card title="What happens next">
         <p className="text-sm text-muted">
