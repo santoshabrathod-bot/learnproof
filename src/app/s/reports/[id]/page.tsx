@@ -1,0 +1,14 @@
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { ReportView } from "@/components/report-view";
+import { getResult, getReview } from "@/lib/assessment";
+
+export const metadata: Metadata = { title: "Diagnostic report" };
+
+export default async function ReportPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const r = await getResult(id);
+  if (!r) notFound();
+  const review = await getReview(r.assessment_id);
+  return <ReportView r={r} review={review} role="student" backHref={"/s"} crumbs={[{ href: "/s", label: "My performance" }]} />;
+}

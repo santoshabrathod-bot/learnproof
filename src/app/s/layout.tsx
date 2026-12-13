@@ -14,7 +14,7 @@ export default async function StudentLayout({
       nav={[
         { href: "/s", label: "My Performance" },
         { href: "/s/topics/new", label: "Register a Topic" },
-        { href: "#", label: "Assessments", soon: true },
+        { href: "/s", label: "Assessments" },
         { href: "#", label: "Improvement Missions", soon: true },
         { href: "#", label: "Performance Growth", soon: true },
         { href: "/s/record", label: "My Learning Record" },

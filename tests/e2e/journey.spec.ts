@@ -1,6 +1,6 @@
 // Authenticated end-to-end journey against a real Supabase project (dev only).
 // Prepare with scripts/dev-test-users.sql, run with E2E_AUTH=1, clean up with
-// scripts/dev-test-cleanup.sql. Covers acceptance tests 1, 2, 12 and 13.
+// scripts/dev-test-cleanup.sql. Covers acceptance tests 1, 2, 3 to 8 (fixed assessment and report), 12 and 13.
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 const PASSWORD = "LearnProof-Test-1!";
@@ -93,6 +93,48 @@ test("Test 2: student claims the record and registers Class 7 Fractions learned 
   await expect(page.getByText("Multiplying two fractions")).toBeVisible();
   await expect(page.getByText(/Tuition or coaching/)).toBeVisible();
   await page.context().close();
+});
+
+test("Tests 3 to 8: student takes the Fractions assessment and gets an honest report", async ({
+  browser,
+}) => {
+  const page = await login(browser, "student");
+  await page.getByRole("button", { name: "Start assessment" }).click();
+  await page.waitForURL(/\/s\/assess\//);
+  await expect(page.getByText(/drafts that a teacher has not reviewed/)).toBeVisible();
+  for (let i = 0; i < 12; i++) {
+    await expect(page.getByText(`Question ${i + 1} of 12`)).toBeVisible();
+    // No right or wrong feedback is ever shown while answering.
+    await expect(page.getByText(/incorrect|well done|that.s right/i)).toHaveCount(0);
+    const radios = page.getByRole("radio");
+    if ((await radios.count()) > 0) await radios.first().check();
+    else await page.getByLabel(/Work out/).fill("1/2");
+    await page.getByRole("button", { name: /^Save/ }).click();
+  }
+  await expect(page.getByText("All 12 questions answered")).toBeVisible();
+  await page.getByRole("button", { name: "See the report" }).click();
+  await page.waitForURL(/\/s\/reports\//);
+  await expect(page.getByRole("heading", { name: /diagnostic report/ })).toBeVisible();
+  await expect(page.getByText(/initial reading from 12 questions/)).toBeVisible();
+  await expect(page.getByText("Six skills")).toBeVisible();
+  await expect(page.getByText("Misunderstandings spotted")).toBeVisible();
+  await expect(page.getByText(/not a\s+final grade/)).toBeVisible();
+  await page.context().close();
+});
+
+test("the linked parent can read the report, another parent cannot", async ({
+  browser,
+}) => {
+  const parent = await login(browser, "parent");
+  await parent.goto(childUrl);
+  await parent.getByRole("link", { name: "View report" }).first().click();
+  await expect(parent.getByRole("heading", { name: /diagnostic report/ })).toBeVisible();
+  const reportUrl = parent.url();
+  await parent.context().close();
+  const other = await login(browser, "other-parent");
+  const res = await other.goto(reportUrl);
+  expect(res?.status()).toBe(404);
+  await other.context().close();
 });
 
 test("Test 13: another parent cannot see the child's records", async ({
