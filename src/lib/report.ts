@@ -158,3 +158,76 @@ export function friendlyBandText(r: Pick<ResultSummary, "band" | "band_low" | "b
     ? friendlyBand(r.band)
     : `${friendlyBand(r.band_low)} to ${friendlyBand(r.band_high)}`;
 }
+
+// ---------- parent explanation and improvement plan (rule-based, from real results only) ----------
+
+export type Strategy = { name: string; action: string; minutes: string };
+
+// Practice type chosen for each suspected pattern. Draft content: a teacher should review it.
+const STRATEGY_BY_CODE: Record<string, Strategy> = {
+  mf_add_instead: {
+    name: "Pattern recognition",
+    action: "Sort short fraction problems into add or multiply, then say why. Compare 1/2 + 1/2 with 1/2 × 1/2 using a drawing.",
+    minutes: "10 minutes, 3 days a week",
+  },
+  mf_invert_wrong: {
+    name: "Error detection",
+    action: "Find the mistake in worked examples where the second fraction was flipped, and explain what went wrong.",
+    minutes: "10 minutes, 3 days a week",
+  },
+  mf_common_denominator: {
+    name: "Visual thinking",
+    action: "Draw an area model for fraction products to see why no common denominator is needed.",
+    minutes: "10 minutes, 3 days a week",
+  },
+  mf_multiply_makes_bigger: {
+    name: "Reasoning puzzles",
+    action: "Predict whether a product will be bigger or smaller than the starting number before calculating, then check.",
+    minutes: "10 minutes, 3 days a week",
+  },
+  mf_of_means_subtract: {
+    name: "Real-life application",
+    action: "Turn \"a half of a quarter of a pizza\" style situations into fraction products, using real objects.",
+    minutes: "10 minutes, 3 days a week",
+  },
+};
+
+export function strategyFor(code: string): Strategy {
+  return (
+    STRATEGY_BY_CODE[code] ?? {
+      name: "Teach-back",
+      action: "Explain the idea aloud to a parent, in the child's own words, then try one question.",
+      minutes: "10 minutes, 3 days a week",
+    }
+  );
+}
+
+export type ParentPoints = { secure: string[]; support: string[]; caution: string };
+
+// Plain-language points for parents, built only from what the assessment measured.
+export function parentPoints(
+  dims: Record<string, DimensionScore>,
+  gaps: { title: string; times: number }[],
+): ParentPoints {
+  const secure: string[] = [];
+  const support: string[] = [];
+  for (const d of DIMENSIONS) {
+    const s = dims[d.key];
+    if (!s?.measured || !s.n) continue;
+    const sig = skillSignal(s.correct ?? 0, s.n);
+    if (sig === "secure") secure.push(`${d.label}: ${d.hint.toLowerCase()} looked secure in this assessment.`);
+    if (sig === "support") support.push(`${d.label}: ${d.hint.toLowerCase()} needs more practice.`);
+  }
+  for (const g of gaps) support.push(`${g.title} (seen in ${g.times === 1 ? "1 answer" : `${g.times} answers`}).`);
+  return {
+    secure,
+    support,
+    caution:
+      "This is an early reading from a small number of questions. It describes this one topic on one day and says nothing about your child's ability overall.",
+  };
+}
+
+// Dates for the reassessment plan, from the configured intervals.
+export function reassessmentDates(from: Date, intervalsDays: number[]): Date[] {
+  return intervalsDays.map((d) => new Date(from.getTime() + d * 86_400_000));
+}

@@ -69,3 +69,19 @@ describe("report helpers", () => {
     expect(friendlyBandText({ band: "Custom", band_low: "Custom", band_high: "Custom" })).toBe("Custom");
   });
 });
+
+import { parentPoints, reassessmentDates, strategyFor } from "@/lib/report";
+describe("parent and plan helpers", () => {
+  it("only reports what was measured", () => {
+    const p = parentPoints({ recall: { measured: true, weight: 10, n: 2, correct: 2 }, reasoning: { measured: false, weight: 20 } }, []);
+    expect(p.secure).toHaveLength(1);
+    expect(p.support).toHaveLength(0);
+  });
+  it("falls back to teach-back for unknown patterns", () => {
+    expect(strategyFor("zzz").name).toBe("Teach-back");
+  });
+  it("dates follow the intervals", () => {
+    const d = reassessmentDates(new Date("2026-12-13T00:00:00Z"), [3, 7, 30]);
+    expect(d[2].toISOString().slice(0, 10)).toBe("2027-01-12");
+  });
+});

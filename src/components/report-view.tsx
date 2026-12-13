@@ -2,6 +2,7 @@ import Link from "next/link";
 import { InfoTip } from "@/components/info-tip";
 import { PrintButton } from "@/components/print-button";
 import { Card } from "@/components/ui";
+import { NextSteps, ParentSection } from "@/components/guidance-sections";
 import { ReviewSection, type ReportRole } from "@/components/review-section";
 import type { ResultRow, ReviewRow } from "@/lib/assessment";
 import {
@@ -288,12 +289,9 @@ export function ReportView({
 
       <ReviewSection review={review} role={role} />
 
-      <Card title="What happens next">
-        <p className="text-sm text-muted">
-          Improvement missions built from these results arrive in a later release. They are not available yet, and no
-          improvement is claimed until a fresh assessment shows it.
-        </p>
-      </Card>
+      {role !== "student" && <ParentSection r={r} review={review} />}
+
+      <NextSteps r={r} review={review} />
 
       <Link href={backHref} className="inline-block text-sm font-medium text-accent underline print:hidden">
         Back to overview
