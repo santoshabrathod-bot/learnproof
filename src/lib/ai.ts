@@ -40,7 +40,14 @@ export async function writeFeedback(wrong: ReviewItem[]): Promise<FeedbackItem[]
     }),
     signal: AbortSignal.timeout(45_000),
   });
-  if (!res.ok) throw new Error(`model request failed (${res.status})`);
+  if (!res.ok) {
+    let kind = "";
+    try {
+      const e = (await res.json()) as { error?: { type?: string; message?: string } };
+      kind = [e.error?.type, e.error?.message].filter(Boolean).join(": ").slice(0, 160);
+    } catch {}
+    throw new Error(`model request failed (${res.status}${kind ? `, ${kind}` : ""})`);
+  }
   const body = (await res.json()) as { content?: { type: string; text?: string }[] };
   const text = body.content?.find((c) => c.type === "text")?.text ?? "";
   const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);

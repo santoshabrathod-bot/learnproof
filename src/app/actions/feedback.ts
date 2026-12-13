@@ -29,8 +29,11 @@ export async function generateFeedback(_: ActionState, formData: FormData): Prom
   let items;
   try {
     items = await writeFeedback(wrong);
-  } catch {
-    return { error: "We could not write the feedback just now. Please try again in a few minutes." };
+  } catch (e) {
+    // The reason holds no secrets: an HTTP status and the API's own error type and message.
+    const why = e instanceof Error ? e.message : "unknown";
+    console.error("feedback generation failed:", why);
+    return { error: `We could not write the feedback just now (${why}). Please try again in a few minutes.` };
   }
   const supabase = await createClient();
   const { error } = await supabase.rpc("save_review_feedback", {
