@@ -59,6 +59,7 @@ export async function registerTopic(
   }
   revalidatePath("/s");
   revalidatePath("/p");
+  revalidatePath("/p/children/[id]", "page");
   return {
     ok: true,
     message:

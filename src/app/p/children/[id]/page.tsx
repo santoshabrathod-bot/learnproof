@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { Button, Card, EmptyState, PageTitle } from "@/components/ui";
+import { Button, ButtonLink, Card, EmptyState, PageTitle } from "@/components/ui";
 import { ClaimCodeButton, ShareForm } from "@/components/forms";
 import { endEnrollment } from "@/app/actions/family";
 import {
@@ -56,6 +56,13 @@ export default async function ChildPage({
           </EmptyState>
         </Card>
         <Card title="Topics registered">
+          {student.consent_status === "granted" ? (
+            <div className="mb-3">
+              <ButtonLink href={`/p/children/${id}/topics/new`}>
+                Register a topic
+              </ButtonLink>
+            </div>
+          ) : null}
           {topics.length === 0 ? (
             <p className="text-sm text-muted">
               Your child has not registered any topics yet.
