@@ -9,5 +9,5 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const r = await getResult(id);
   if (!r) notFound();
-  return <ReportView r={r} backHref="/p" />;
+  return <ReportView r={r} backHref={`/p/children/${r.student_id}`} crumbs={[{ href: "/p", label: "My children" }, { href: `/p/children/${r.student_id}`, label: r.students?.full_name ?? "Child" }]} />;
 }

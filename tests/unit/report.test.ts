@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { bandText, dimensionLabel, questionWord, rangeText, roundToFive } from "@/lib/report";
+import {
+  bandText,
+  dimensionLabel,
+  friendlyBandText,
+  gapEvidence,
+  gapPriority,
+  overallEvidence,
+  questionWord,
+  rangeText,
+  roundToFive,
+  skillEvidence,
+  skillSignal,
+} from "@/lib/report";
 
 describe("report helpers", () => {
   it("rounds a point score to the nearest 5", () => {
@@ -24,5 +36,36 @@ describe("report helpers", () => {
     expect(dimensionLabel("unknown")).toBe("unknown");
     expect(questionWord(1)).toBe("1 question");
     expect(questionWord(12)).toBe("12 questions");
+  });
+
+  it("rates overall evidence by question count and range width", () => {
+    expect(overallEvidence(8, 38, 12)).toBe("limited");
+    expect(overallEvidence(40, 60, 12)).toBe("moderate");
+    expect(overallEvidence(50, 60, 12)).toBe("strong");
+    expect(overallEvidence(50, 60, 6)).toBe("limited");
+  });
+  it("rates a skill by how many questions measured it", () => {
+    expect(skillEvidence(2)).toBe("limited");
+    expect(skillEvidence(4)).toBe("moderate");
+    expect(skillEvidence(8)).toBe("strong");
+  });
+  it("describes a skill signal without a percentage", () => {
+    expect(skillSignal(2, 2)).toBe("secure");
+    expect(skillSignal(1, 2)).toBe("mixed");
+    expect(skillSignal(0, 2)).toBe("support");
+    expect(skillSignal(0, 0)).toBe("support");
+  });
+  it("ranks learning gaps by how often they appear", () => {
+    expect(gapPriority(3).level).toBe("high");
+    expect(gapPriority(2).level).toBe("medium");
+    expect(gapPriority(1).level).toBe("watch");
+    expect(gapEvidence(1)).toBe("Early signal");
+    expect(gapEvidence(3)).toBe("Stronger evidence");
+  });
+  it("uses friendly names for default bands and keeps custom ones", () => {
+    expect(friendlyBandText({ band: "Emerging", band_low: "Foundational gap", band_high: "Emerging" })).toBe(
+      "Core ideas need support to Starting to understand",
+    );
+    expect(friendlyBandText({ band: "Custom", band_low: "Custom", band_high: "Custom" })).toBe("Custom");
   });
 });

@@ -19,11 +19,15 @@ export type ResultRow = {
   misconceptions: { code: string; title: string; description: string; times: number }[];
   uses_unreviewed: boolean;
   created_at: string;
-  topics: { title: string; chapters: { title: string; subjects: { name: string } } };
+  topics: {
+    title: string;
+    chapters: { title: string; subjects: { name: string }; classes: { level: number } };
+  };
+  students: { full_name: string; class_level: number } | null;
 };
 
 const RESULT_COLUMNS =
-  "id, assessment_id, student_id, topic_id, items_answered, overall_score, overall_low, overall_high, band, band_low, band_high, evidence, dimension_scores, misconceptions, uses_unreviewed, created_at, topics(title, chapters(title, subjects(name)))";
+  "id, assessment_id, student_id, topic_id, items_answered, overall_score, overall_low, overall_high, band, band_low, band_high, evidence, dimension_scores, misconceptions, uses_unreviewed, created_at, topics(title, chapters(title, subjects(name), classes(level))), students(full_name, class_level)";
 
 export async function getResults(studentId?: string): Promise<ResultRow[]> {
   const supabase = await createClient();

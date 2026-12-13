@@ -18,7 +18,7 @@ export function Shell({
 }) {
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="border-b border-line bg-white">
+      <header className="border-b border-line bg-white print:hidden">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
           <Link
             href="/"
@@ -71,7 +71,7 @@ export function Shell({
       <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
         {children}
       </main>
-      <footer className="border-t border-line py-4 text-center text-xs text-muted">
+      <footer className="border-t border-line py-4 text-center text-xs text-muted print:hidden">
         LearnProof measures learning. It does not teach it.
       </footer>
     </div>
