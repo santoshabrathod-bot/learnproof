@@ -13,57 +13,15 @@ insert into public.curriculum_versions (academic_year_id, label, source_note, st
   from public.academic_years y join public.curriculum_boards b on b.id = y.board_id
   where b.code = 'CBSE' and y.label = '2026-27' on conflict do nothing;
 
-insert into public.classes (board_id, level, name) select id, 5, 'Class 5' from public.curriculum_boards where code = 'CBSE' on conflict do nothing;
+insert into public.classes (board_id, level, name) select id, l, 'Class ' || l from public.curriculum_boards, generate_series(5, 12) as l where code = 'CBSE' on conflict do nothing;
 
-insert into public.classes (board_id, level, name) select id, 6, 'Class 6' from public.curriculum_boards where code = 'CBSE' on conflict do nothing;
-
-insert into public.classes (board_id, level, name) select id, 7, 'Class 7' from public.curriculum_boards where code = 'CBSE' on conflict do nothing;
-
-insert into public.classes (board_id, level, name) select id, 8, 'Class 8' from public.curriculum_boards where code = 'CBSE' on conflict do nothing;
-
-insert into public.classes (board_id, level, name) select id, 9, 'Class 9' from public.curriculum_boards where code = 'CBSE' on conflict do nothing;
-
-insert into public.classes (board_id, level, name) select id, 10, 'Class 10' from public.curriculum_boards where code = 'CBSE' on conflict do nothing;
-
-insert into public.classes (board_id, level, name) select id, 11, 'Class 11' from public.curriculum_boards where code = 'CBSE' on conflict do nothing;
-
-insert into public.classes (board_id, level, name) select id, 12, 'Class 12' from public.curriculum_boards where code = 'CBSE' on conflict do nothing;
-
-insert into public.subjects (code, name) values ('MATH', 'Mathematics') on conflict (code) do nothing;
+insert into public.subjects (code, name) values ('MATH', 'Mathematics'), ('SCI', 'Science'), ('EVS', 'The World Around Us'), ('PHY', 'Physics'), ('CHEM', 'Chemistry'), ('BIO', 'Biology') on conflict (code) do nothing;
 
 insert into public.class_subjects (class_id, subject_id)
-  select c.id, s.id from public.classes c join public.curriculum_boards b on b.id = c.board_id, public.subjects s
-  where b.code = 'CBSE' and s.code = 'MATH' and c.level in (5, 6, 7, 8, 9, 10, 11, 12) on conflict do nothing;
-
-insert into public.subjects (code, name) values ('SCI', 'Science') on conflict (code) do nothing;
-
-insert into public.class_subjects (class_id, subject_id)
-  select c.id, s.id from public.classes c join public.curriculum_boards b on b.id = c.board_id, public.subjects s
-  where b.code = 'CBSE' and s.code = 'SCI' and c.level in (6, 7, 8, 9, 10) on conflict do nothing;
-
-insert into public.subjects (code, name) values ('EVS', 'The World Around Us') on conflict (code) do nothing;
-
-insert into public.class_subjects (class_id, subject_id)
-  select c.id, s.id from public.classes c join public.curriculum_boards b on b.id = c.board_id, public.subjects s
-  where b.code = 'CBSE' and s.code = 'EVS' and c.level in (5) on conflict do nothing;
-
-insert into public.subjects (code, name) values ('PHY', 'Physics') on conflict (code) do nothing;
-
-insert into public.class_subjects (class_id, subject_id)
-  select c.id, s.id from public.classes c join public.curriculum_boards b on b.id = c.board_id, public.subjects s
-  where b.code = 'CBSE' and s.code = 'PHY' and c.level in (11, 12) on conflict do nothing;
-
-insert into public.subjects (code, name) values ('CHEM', 'Chemistry') on conflict (code) do nothing;
-
-insert into public.class_subjects (class_id, subject_id)
-  select c.id, s.id from public.classes c join public.curriculum_boards b on b.id = c.board_id, public.subjects s
-  where b.code = 'CBSE' and s.code = 'CHEM' and c.level in (11, 12) on conflict do nothing;
-
-insert into public.subjects (code, name) values ('BIO', 'Biology') on conflict (code) do nothing;
-
-insert into public.class_subjects (class_id, subject_id)
-  select c.id, s.id from public.classes c join public.curriculum_boards b on b.id = c.board_id, public.subjects s
-  where b.code = 'CBSE' and s.code = 'BIO' and c.level in (11, 12) on conflict do nothing;
+  select c.id, s.id from public.classes c join public.curriculum_boards b on b.id = c.board_id
+  join (values ('MATH', 5), ('MATH', 6), ('MATH', 7), ('MATH', 8), ('MATH', 9), ('MATH', 10), ('MATH', 11), ('MATH', 12), ('SCI', 6), ('SCI', 7), ('SCI', 8), ('SCI', 9), ('SCI', 10), ('EVS', 5), ('PHY', 11), ('PHY', 12), ('CHEM', 11), ('CHEM', 12), ('BIO', 11), ('BIO', 12)) as m(code, level) on m.level = c.level
+  join public.subjects s on s.code = m.code
+  where b.code = 'CBSE' on conflict do nothing;
 
 insert into public.chapters (curriculum_version_id, class_id, subject_id, number, title, textbook)
 select v.id, c.id, s.id, x.number, x.title, x.textbook
@@ -155,7 +113,20 @@ from (values
   (8, 'MATH', 11, 'Exploring Some Geometric Themes', 'Ganita Prakash Part II'),
   (8, 'MATH', 12, 'Tales by Dots and Lines', 'Ganita Prakash Part II'),
   (8, 'MATH', 13, 'Algebra Play', 'Ganita Prakash Part II'),
-  (8, 'MATH', 14, 'Area', 'Ganita Prakash Part II')
+  (8, 'MATH', 14, 'Area', 'Ganita Prakash Part II'),
+  (8, 'SCI', 1, 'Exploring the Investigative World of Science', 'Curiosity'),
+  (8, 'SCI', 2, 'Microorganisms: Our Invisible Friends and Foes', 'Curiosity'),
+  (8, 'SCI', 3, 'Coal and Petroleum', 'Curiosity'),
+  (8, 'SCI', 4, 'Combustion and Flame', 'Curiosity'),
+  (8, 'SCI', 5, 'Conservation of Plants and Animals', 'Curiosity'),
+  (8, 'SCI', 6, 'Reproduction in Animals', 'Curiosity'),
+  (8, 'SCI', 7, 'Force and Pressure', 'Curiosity'),
+  (8, 'SCI', 8, 'Friction', 'Curiosity'),
+  (8, 'SCI', 9, 'Sound', 'Curiosity'),
+  (8, 'SCI', 10, 'Chemical Effects of Electric Current', 'Curiosity'),
+  (8, 'SCI', 11, 'Some Natural Phenomena', 'Curiosity'),
+  (8, 'SCI', 12, 'Light', 'Curiosity'),
+  (8, 'SCI', 13, 'Pollution of Air and Water', 'Curiosity')
 ) as x(level, subject, number, title, textbook)
 join public.curriculum_boards b on b.code = 'CBSE'
 join public.classes c on c.board_id = b.id and c.level = x.level

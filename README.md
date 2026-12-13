@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LearnProof
 
-## Getting Started
+Measure. Diagnose. Improve. Prove. A student performance intelligence platform for CBSE Classes 5 to 12. It measures what a student has learned elsewhere; it does not teach.
 
-First, run the development server:
+Phase 1 (foundation) is implemented: auth with four roles, parent-child linking with recorded consent, tuition-centre registration and enrolment with parent-approved sharing, CBSE curriculum (Classes 5-8 chapter lists), topic registration and role dashboards. Assessments, AI and missions come in later phases.
+
+## Run it
 
 ```bash
+cp .env.example .env.local   # fill in Supabase URL and publishable key
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Checks
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Command | What it covers |
+| --- | --- |
+| `npm run typecheck` / `npm run lint` | TypeScript and ESLint |
+| `npm test` | Unit tests (validation) |
+| `npm run test:db` | Applies every migration to a fresh Postgres and runs the RLS tests in `supabase/tests` (needs `PGHOST`, `PGUSER`) |
+| `npm run test:e2e` | Playwright on mobile, tablet and desktop. Set `PW_CHROME_PATH` to use an installed Chrome |
+| `E2E_AUTH=1 npm run test:e2e` | Adds the signed-in journey. Needs the dev Supabase project and `scripts/dev-test-users.sql`; clean up with `scripts/dev-test-cleanup.sql` |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Database
 
-## Learn More
+Migrations are in `supabase/migrations`. The curriculum seed is generated from `supabase/seed/curriculum/*.csv` with `npm run seed:build`; CI fails if they drift apart. Change the curriculum by editing the CSV and adding a new migration, never the generated file.
 
-To learn more about Next.js, take a look at the following resources:
+All writes that span tables go through `security definer` functions that check the caller. Row-level security is on for every table.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Not done yet
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+See the Phase 1 report in the project thread: Classes 9 to 12 chapters, email delivery settings, DigiLocker-grade parent verification, account export and deletion, and the legal review of the consent notice.

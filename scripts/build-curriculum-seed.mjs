@@ -55,15 +55,14 @@ out.push(`insert into public.curriculum_versions (academic_year_id, label, sourc
   select y.id, 'ncert-2026-27-v1', 'NCERT textbooks for 2026-27; pilot topic splits authored by LearnProof, pending teacher review', 'published', now()
   from public.academic_years y join public.curriculum_boards b on b.id = y.board_id
   where b.code = 'CBSE' and y.label = '2026-27' on conflict do nothing;`);
-for (let level = 5; level <= 12; level++) {
-  out.push(`insert into public.classes (board_id, level, name) select id, ${level}, 'Class ${level}' from public.curriculum_boards where code = 'CBSE' on conflict do nothing;`);
-}
-for (const [code, name, levels] of subjects) {
-  out.push(`insert into public.subjects (code, name) values (${q(code)}, ${q(name)}) on conflict (code) do nothing;`);
-  out.push(`insert into public.class_subjects (class_id, subject_id)
-  select c.id, s.id from public.classes c join public.curriculum_boards b on b.id = c.board_id, public.subjects s
-  where b.code = 'CBSE' and s.code = ${q(code)} and c.level in (${levels.join(', ')}) on conflict do nothing;`);
-}
+out.push(`insert into public.classes (board_id, level, name) select id, l, 'Class ' || l from public.curriculum_boards, generate_series(5, 12) as l where code = 'CBSE' on conflict do nothing;`);
+out.push(`insert into public.subjects (code, name) values ${subjects.map(([c, n]) => `(${q(c)}, ${q(n)})`).join(', ')} on conflict (code) do nothing;`);
+const pairs = subjects.flatMap(([code, , levels]) => levels.map((l) => `(${q(code)}, ${l})`)).join(', ');
+out.push(`insert into public.class_subjects (class_id, subject_id)
+  select c.id, s.id from public.classes c join public.curriculum_boards b on b.id = c.board_id
+  join (values ${pairs}) as m(code, level) on m.level = c.level
+  join public.subjects s on s.code = m.code
+  where b.code = 'CBSE' on conflict do nothing;`);
 const values = chapters
   .map((c) => `(${Number(c.class)}, ${q(c.subject)}, ${Number(c.number)}, ${q(c.title)}, ${q(c.textbook)})`)
   .join(',\n  ');

@@ -564,7 +564,7 @@ revoke all on all tables in schema public from anon;
 grant select on public.plans to anon;
 
 -- Lock down function execution: helpers are callable by signed-in users only.
-revoke execute on all functions in schema public from public, anon;
+revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function
   public.my_role(), public.is_admin(), public.my_parent_id(), public.my_student_id(),
   public.is_parent_of(uuid), public.is_member(uuid), public.is_owner(uuid),

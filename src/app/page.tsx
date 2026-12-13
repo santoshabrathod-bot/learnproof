@@ -1,68 +1,89 @@
-import Image from "next/image";
+import { ButtonLink } from "@/components/ui";
+import { getProfile } from "@/lib/auth";
+import { ROLE_HOME } from "@/lib/roles";
 
-export default function Home() {
+const steps = [
+  [
+    "Measure",
+    "Short, standardised checks on topics a student has already learned at school or tuition.",
+  ],
+  [
+    "Diagnose",
+    "Six competency dimensions and the likely reasons behind each mistake, with the evidence shown.",
+  ],
+  [
+    "Improve",
+    "Targeted practice missions that sharpen the weak skill. No lessons, no videos.",
+  ],
+  [
+    "Prove",
+    "Fresh, comparable questions later show whether the gap really closed.",
+  ],
+];
+
+export default async function Home() {
+  const profile = await getProfile();
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="flex min-h-screen flex-col">
+      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-4">
+        <span className="text-lg font-bold tracking-tight text-accent">
+          LearnProof
+        </span>
+        <nav aria-label="Account" className="flex gap-2">
+          {profile ? (
+            <ButtonLink href={ROLE_HOME[profile.role]}>
+              Open my dashboard
+            </ButtonLink>
+          ) : (
+            <>
+              <ButtonLink href="/login" variant="secondary">
+                Sign in
+              </ButtonLink>
+              <ButtonLink href="/signup">Get started</ButtonLink>
+            </>
+          )}
+        </nav>
+      </header>
+      <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
+        <p className="text-sm font-semibold uppercase tracking-widest text-accent">
+          Student performance intelligence
+        </p>
+        <h1 className="mt-2 max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl">
+          Measure. Diagnose. Improve. Prove.
+        </h1>
+        <p className="mt-4 max-w-2xl text-lg text-muted">
+          LearnProof works alongside your child&apos;s school and tuition. It
+          does not teach chapters. It measures what has really been learned,
+          finds out why gaps exist, and checks that practice actually works.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <ButtonLink href="/signup?role=parent">I am a parent</ButtonLink>
+          <ButtonLink href="/signup?role=student" variant="secondary">
+            I am a student
+          </ButtonLink>
+          <ButtonLink href="/signup?role=educator" variant="secondary">
+            I run a tuition centre
+          </ButtonLink>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+        <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {steps.map(([title, text], i) => (
+            <li
+              key={title}
+              className="rounded-xl border border-line bg-white p-5"
+            >
+              <span className="text-xs font-semibold text-accent">
+                Step {i + 1}
+              </span>
+              <h2 className="mt-1 text-lg font-semibold">{title}</h2>
+              <p className="mt-1 text-sm text-muted">{text}</p>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-10 max-w-2xl rounded-xl bg-accent-soft p-4 text-sm text-indigo-900">
+          Early access: sign-up, family linking, tuition-centre enrolment and
+          topic registration are live. Assessments and improvement missions are
+          being built and are not available yet.
+        </p>
       </main>
     </div>
   );

@@ -1,0 +1,118 @@
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { Button, Card, EmptyState, PageTitle } from "@/components/ui";
+import { ClaimCodeButton, ShareForm } from "@/components/forms";
+import { endEnrollment } from "@/app/actions/family";
+import {
+  getPolicyVersion,
+  getRegisteredTopics,
+  getVisibleStudents,
+} from "@/lib/curriculum";
+import { createClient } from "@/lib/supabase/server";
+import { sourceLabel } from "@/lib/roles";
+
+export const metadata: Metadata = { title: "Child overview" };
+
+type Enrollment = {
+  id: string;
+  status: string;
+  started_at: string;
+  ended_at: string | null;
+  institutions: { name: string };
+};
+
+export default async function ChildPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const students = await getVisibleStudents();
+  const student = students.find((s) => s.id === id);
+  if (!student) notFound();
+  const supabase = await createClient();
+  const [topics, policyVersion, { data: enrollments }] = await Promise.all([
+    getRegisteredTopics(id),
+    getPolicyVersion(),
+    supabase
+      .from("student_enrollments")
+      .select("id, status, started_at, ended_at, institutions(name)")
+      .eq("student_id", id)
+      .order("started_at", { ascending: false })
+      .returns<Enrollment[]>(),
+  ]);
+  const active = (enrollments ?? []).filter((e) => e.status === "active");
+  return (
+    <>
+      <PageTitle
+        title={student.full_name}
+        subtitle={`Class ${student.class_level} · CBSE`}
+      />
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card title="Performance">
+          <EmptyState title="No assessments yet">
+            Competency, dimensions and progress appear here once your child
+            completes an assessment. Assessments open in the next release.
+          </EmptyState>
+        </Card>
+        <Card title="Topics registered">
+          {topics.length === 0 ? (
+            <p className="text-sm text-muted">
+              Your child has not registered any topics yet.
+            </p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {topics.map((t) => (
+                <li key={t.id} className="py-2 text-sm">
+                  <p className="font-medium">{t.topics.title}</p>
+                  <p className="text-xs text-muted">
+                    {t.topics.chapters.subjects.name} ·{" "}
+                    {sourceLabel(t.learning_source)} · learned {t.learned_on}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        {!student.profile_id ? (
+          <Card title="Give your child a login">
+            <p className="mb-3 text-sm text-muted">
+              Your child signs up as a student, then enters this code to take
+              over this record.
+            </p>
+            <ClaimCodeButton studentId={student.id} />
+          </Card>
+        ) : null}
+        <Card title="Tuition centre sharing">
+          {active.length > 0 ? (
+            <ul className="mb-4 space-y-2">
+              {active.map((e) => (
+                <li
+                  key={e.id}
+                  className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm"
+                >
+                  <span>
+                    <span className="font-medium">{e.institutions.name}</span>{" "}
+                    can see assessment results
+                  </span>
+                  <form action={endEnrollment}>
+                    <input type="hidden" name="enrollmentId" value={e.id} />
+                    <Button type="submit" variant="danger">
+                      Stop sharing
+                    </Button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mb-4 text-sm text-muted">
+              Results are not shared with any centre. Your child&apos;s history
+              always stays with your child.
+            </p>
+          )}
+          <ShareForm studentId={student.id} policyVersion={policyVersion} />
+        </Card>
+      </div>
+    </>
+  );
+}

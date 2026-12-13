@@ -157,6 +157,12 @@ select set_config('request.jwt.claim.sub', '', false);
 select t.fails($$select count(*) from students$$, 'anonymous visitors cannot read students');
 reset role;
 
+-- ===== Internal functions are not callable by signed-in users =====
+select set_config('request.jwt.claim.sub', :'parent', false);
+set role authenticated;
+select t.fails(format($$select public.grant_platform_consent(%L, null, 'parent_settings', 'x')$$, :'child'), 'internal consent function is not callable directly');
+reset role;
+
 -- ===== Moving centres keeps history =====
 select set_config('request.jwt.claim.sub', :'parent', false);
 set role authenticated;
