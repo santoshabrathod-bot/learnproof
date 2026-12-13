@@ -1,0 +1,102 @@
+class,subject,number,title,textbook
+5,MATH,1,We the Travellers I,Maths Mela
+5,MATH,2,Fractions,Maths Mela
+5,MATH,3,Angles as Turns,Maths Mela
+5,MATH,4,We the Travellers II,Maths Mela
+5,MATH,5,Far and Near,Maths Mela
+5,MATH,6,The Dairy Farm,Maths Mela
+5,MATH,7,Shapes and Patterns,Maths Mela
+5,MATH,8,Weight and Capacity,Maths Mela
+5,MATH,9,Coconut Farm,Maths Mela
+5,MATH,10,Symmetrical Designs,Maths Mela
+5,MATH,11,Grandmother's Quilt,Maths Mela
+5,MATH,12,Racing Seconds,Maths Mela
+5,MATH,13,Animal Jumps,Maths Mela
+5,MATH,14,Maps and Locations,Maths Mela
+5,MATH,15,Data Through Pictures,Maths Mela
+5,EVS,1,Water: The Essence of Life,Our Wondrous World
+5,EVS,2,Journey of a River,Our Wondrous World
+5,EVS,3,The Mystery of Food,Our Wondrous World
+5,EVS,4,Our School: A Happy Place,Our Wondrous World
+5,EVS,5,Our Vibrant Country,Our Wondrous World
+5,EVS,6,Some Unique Places,Our Wondrous World
+5,EVS,7,Energy: How Things Work,Our Wondrous World
+5,EVS,8,Clothes: How They Are Made,Our Wondrous World
+5,EVS,9,Rhythms of Nature,Our Wondrous World
+5,EVS,10,Earth: Our Shared Home,Our Wondrous World
+6,MATH,1,Patterns in Mathematics,Ganita Prakash
+6,MATH,2,Lines and Angles,Ganita Prakash
+6,MATH,3,Number Play,Ganita Prakash
+6,MATH,4,Data Handling,Ganita Prakash
+6,MATH,5,Prime Time,Ganita Prakash
+6,MATH,6,Perimeter and Area,Ganita Prakash
+6,MATH,7,Fractions,Ganita Prakash
+6,MATH,8,Playing with Constructions,Ganita Prakash
+6,MATH,9,Symmetry,Ganita Prakash
+6,MATH,10,The Other Side of Zero,Ganita Prakash
+6,SCI,1,The Wonderful World of Science,Curiosity
+6,SCI,2,Diversity in the Living World,Curiosity
+6,SCI,3,Mindful Eating: A Path to a Healthy Body,Curiosity
+6,SCI,4,Exploring Magnets,Curiosity
+6,SCI,5,Measurement of Length and Motion,Curiosity
+6,SCI,6,Materials Around Us,Curiosity
+6,SCI,7,Temperature and its Measurement,Curiosity
+6,SCI,8,A Journey through States of Water,Curiosity
+6,SCI,9,Methods of Separation in Everyday Life,Curiosity
+6,SCI,10,Living Creatures: Exploring their Characteristics,Curiosity
+6,SCI,11,Nature's Treasures,Curiosity
+6,SCI,12,Beyond Earth,Curiosity
+7,MATH,1,Large Numbers Around Us,Ganita Prakash Part I
+7,MATH,2,Arithmetic Expressions,Ganita Prakash Part I
+7,MATH,3,A Peek Beyond the Point,Ganita Prakash Part I
+7,MATH,4,Expressions using Letter-Numbers,Ganita Prakash Part I
+7,MATH,5,Parallel and Intersecting Lines,Ganita Prakash Part I
+7,MATH,6,Number Play,Ganita Prakash Part I
+7,MATH,7,A Tale of Three Intersecting Lines,Ganita Prakash Part I
+7,MATH,8,Working with Fractions,Ganita Prakash Part I
+7,MATH,9,Geometric Twins,Ganita Prakash Part II
+7,MATH,10,Integers: Multiplication and Division,Ganita Prakash Part II
+7,MATH,11,Finding Common Ground,Ganita Prakash Part II
+7,MATH,12,Decimals: Multiplication and Division,Ganita Prakash Part II
+7,MATH,13,Connecting the Dots,Ganita Prakash Part II
+7,MATH,14,Constructions and Tilings,Ganita Prakash Part II
+7,MATH,15,Finding the Unknown,Ganita Prakash Part II
+7,SCI,1,The Ever-Evolving World of Science,Curiosity
+7,SCI,2,"Exploring Substances: Acidic, Basic, and Neutral",Curiosity
+7,SCI,3,Electricity: Circuits and their Components,Curiosity
+7,SCI,4,The World of Metals and Non-metals,Curiosity
+7,SCI,5,Changes Around Us: Physical and Chemical,Curiosity
+7,SCI,6,Adolescence: A Stage of Growth and Change,Curiosity
+7,SCI,7,Heat Transfer in Nature,Curiosity
+7,SCI,8,Measurement of Time and Motion,Curiosity
+7,SCI,9,Life Processes in Animals,Curiosity
+7,SCI,10,Life Processes in Plants,Curiosity
+7,SCI,11,Light: Shadows and Reflections,Curiosity
+7,SCI,12,"Earth, Moon, and the Sun",Curiosity
+8,MATH,1,A Square and A Cube,Ganita Prakash Part I
+8,MATH,2,Power Play,Ganita Prakash Part I
+8,MATH,3,A Story of Numbers,Ganita Prakash Part I
+8,MATH,4,Quadrilaterals,Ganita Prakash Part I
+8,MATH,5,Number Play,Ganita Prakash Part I
+8,MATH,6,"We Distribute, Yet Things Multiply",Ganita Prakash Part I
+8,MATH,7,Proportional Reasoning I,Ganita Prakash Part I
+8,MATH,8,Fractions in Disguise,Ganita Prakash Part II
+8,MATH,9,The Baudhayana-Pythagoras Theorem,Ganita Prakash Part II
+8,MATH,10,Proportional Reasoning II,Ganita Prakash Part II
+8,MATH,11,Exploring Some Geometric Themes,Ganita Prakash Part II
+8,MATH,12,Tales by Dots and Lines,Ganita Prakash Part II
+8,MATH,13,Algebra Play,Ganita Prakash Part II
+8,MATH,14,Area,Ganita Prakash Part II
+8,SCI,1,Exploring the Investigative World of Science,Curiosity
+8,SCI,2,Microorganisms: Our Invisible Friends and Foes,Curiosity
+8,SCI,3,Coal and Petroleum,Curiosity
+8,SCI,4,Combustion and Flame,Curiosity
+8,SCI,5,Conservation of Plants and Animals,Curiosity
+8,SCI,6,Reproduction in Animals,Curiosity
+8,SCI,7,Force and Pressure,Curiosity
+8,SCI,8,Friction,Curiosity
+8,SCI,9,Sound,Curiosity
+8,SCI,10,Chemical Effects of Electric Current,Curiosity
+8,SCI,11,Some Natural Phenomena,Curiosity
+8,SCI,12,Light,Curiosity
+8,SCI,13,Pollution of Air and Water,Curiosity
