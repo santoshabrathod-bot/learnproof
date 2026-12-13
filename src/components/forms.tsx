@@ -630,7 +630,11 @@ export function TopicForm({
     );
   }, [chapters, level, subject, query]);
 
-  const chapter = chapters.find((c) => c.id === chapterId);
+  // When the search leaves exactly one chapter, pick it so the topic list shows.
+  const effectiveChapterId =
+    chapterId ||
+    (visibleChapters.length === 1 ? visibleChapters[0].id : "");
+  const chapter = chapters.find((c) => c.id === effectiveChapterId);
   const today = new Date().toISOString().slice(0, 10);
 
   return (
@@ -725,7 +729,7 @@ export function TopicForm({
         <select
           id="chapterId"
           name="chapterId"
-          value={chapterId}
+          value={effectiveChapterId}
           onChange={(e) => setChapterId(e.target.value)}
           className={inputClass}
         >
@@ -742,6 +746,7 @@ export function TopicForm({
           {!custom ? (
             <Field label="Topic" name="topicId" error={err(state, "topicId")}>
               <select
+                key={chapter.id}
                 id="topicId"
                 name="topicId"
                 defaultValue=""
@@ -832,7 +837,12 @@ export function TopicForm({
         </select>
       </Field>
       <Result state={state} />
-      <Button type="submit" disabled={pending || !chapterId}>
+      {!chapter ? (
+        <p className="text-sm text-muted">
+          Choose a chapter, then a topic, to continue.
+        </p>
+      ) : null}
+      <Button type="submit" disabled={pending || !chapter}>
         {pending ? "Saving…" : "Register topic"}
       </Button>
     </form>
