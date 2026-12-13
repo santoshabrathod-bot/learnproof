@@ -62,6 +62,7 @@ export async function getVisibleStudents(): Promise<Student[]> {
 export type RegisteredTopic = {
   id: string;
   student_id: string;
+  topic_id: string;
   learning_source: string;
   learned_on: string;
   confidence: number | null;
@@ -85,7 +86,7 @@ export async function getRegisteredTopics(
   let q = supabase
     .from("student_topics")
     .select(
-      "id, student_id, learning_source, learned_on, confidence, created_at, topics!inner(title, status, chapters!inner(number, title, classes!inner(level), subjects!inner(name)))",
+      "id, student_id, topic_id, learning_source, learned_on, confidence, created_at, topics!inner(title, status, chapters!inner(number, title, classes!inner(level), subjects!inner(name)))",
     )
     .order("created_at", { ascending: false });
   if (studentId) q = q.eq("student_id", studentId);

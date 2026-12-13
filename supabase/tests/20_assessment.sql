@@ -36,11 +36,14 @@ select public.register_topic(:'child', :'frac_topic', 'tuition', current_date - 
 -- A topic without questions cannot start.
 select public.register_topic(:'child', :'other_topic', 'school', current_date - 2, 3::smallint);
 select t.fails(format($$select public.start_assessment(%L, %L)$$, :'child', :'other_topic'), 'topic without enough questions cannot start');
-reset role;
 
 select set_config('request.jwt.claim.sub', :'ao', false);
 set role authenticated;
 select t.fails(format($$select public.start_assessment(%L, %L)$$, :'child', :'frac_topic'), 'unrelated parent cannot start an assessment for another child');
+reset role;
+
+set role authenticated;
+select t.ok(public.assessable_topics(array[:'frac_topic'::uuid, :'other_topic'::uuid]) = array[:'frac_topic'::uuid], 'only topics with enough questions are assessable');
 reset role;
 
 -- Student starts and answers.

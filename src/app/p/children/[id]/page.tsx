@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Button, ButtonLink, Card, EmptyState, PageTitle } from "@/components/ui";
@@ -9,7 +10,9 @@ import {
   getVisibleStudents,
 } from "@/lib/curriculum";
 import { createClient } from "@/lib/supabase/server";
-import { sourceLabel } from "@/lib/roles";
+import { TopicList } from "@/components/topic-list";
+import { getAssessableTopics, getOpenAssessments, getResults } from "@/lib/assessment";
+import { bandText } from "@/lib/report";
 
 export const metadata: Metadata = { title: "Child overview" };
 
@@ -41,6 +44,11 @@ export default async function ChildPage({
       .order("started_at", { ascending: false })
       .returns<Enrollment[]>(),
   ]);
+  const [assessable, open, results] = await Promise.all([
+    getAssessableTopics(topics.map((t) => t.topic_id)),
+    getOpenAssessments(id),
+    getResults(id),
+  ]);
   const active = (enrollments ?? []).filter((e) => e.status === "active");
   return (
     <>
@@ -50,10 +58,29 @@ export default async function ChildPage({
       />
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="Performance">
-          <EmptyState title="No assessments yet">
-            Competency, dimensions and progress appear here once your child
-            completes an assessment. Assessments open in the next release.
-          </EmptyState>
+          {results.length === 0 ? (
+            <EmptyState title="No assessments yet">
+              Competency, skills and progress appear here once your child
+              completes an assessment. Start one from a registered topic.
+            </EmptyState>
+          ) : (
+            <ul className="divide-y divide-line">
+              {results.slice(0, 5).map((r) => (
+                <li key={r.id} className="py-2 text-sm">
+                  <p className="font-medium">{r.topics.title}</p>
+                  <p className="text-xs text-muted">
+                    {bandText(r)} ·{" "}
+                    <Link href={`/p/reports/${r.id}`} className="font-medium text-accent underline">
+                      View report
+                    </Link>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-3 text-xs text-muted">
+            For a true reading, let your child answer on their own.
+          </p>
         </Card>
         <Card title="Topics registered">
           {student.consent_status === "granted" ? (
@@ -68,17 +95,15 @@ export default async function ChildPage({
               Your child has not registered any topics yet.
             </p>
           ) : (
-            <ul className="divide-y divide-line">
-              {topics.map((t) => (
-                <li key={t.id} className="py-2 text-sm">
-                  <p className="font-medium">{t.topics.title}</p>
-                  <p className="text-xs text-muted">
-                    {t.topics.chapters.subjects.name} ·{" "}
-                    {sourceLabel(t.learning_source)} · learned {t.learned_on}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <TopicList
+              topics={topics}
+              assessable={assessable}
+              open={open}
+              results={results}
+              studentId={id}
+              base="/p"
+              canStart={student.consent_status === "granted"}
+            />
           )}
         </Card>
         {!student.profile_id ? (

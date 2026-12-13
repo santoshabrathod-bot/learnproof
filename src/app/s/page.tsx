@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import {
   ButtonLink,
@@ -11,8 +12,10 @@ import {
   OwnStudentForm,
   ParentLinkCodeButton,
 } from "@/components/forms";
+import { TopicList } from "@/components/topic-list";
+import { getAssessableTopics, getOpenAssessments, getResults } from "@/lib/assessment";
 import { getRegisteredTopics, getVisibleStudents } from "@/lib/curriculum";
-import { sourceLabel } from "@/lib/roles";
+import { bandText } from "@/lib/report";
 
 export const metadata: Metadata = { title: "My Performance" };
 
@@ -41,6 +44,11 @@ export default async function StudentHome() {
     );
   }
   const topics = await getRegisteredTopics(student.id);
+  const [assessable, open, results] = await Promise.all([
+    getAssessableTopics(topics.map((t) => t.topic_id)),
+    getOpenAssessments(student.id),
+    getResults(student.id),
+  ]);
   return (
     <>
       <PageTitle
@@ -58,11 +66,27 @@ export default async function StudentHome() {
         </Card>
       ) : null}
       <div className="grid gap-4 md:grid-cols-2">
-        <Card title="Overall competency">
-          <EmptyState title="No measurements yet">
-            Your competency appears here after your first assessment. We never
-            show a score without enough evidence.
-          </EmptyState>
+        <Card title="Latest results">
+          {results.length === 0 ? (
+            <EmptyState title="No measurements yet">
+              Your results appear here after your first assessment. We never
+              show a score without enough evidence.
+            </EmptyState>
+          ) : (
+            <ul className="divide-y divide-line">
+              {results.slice(0, 5).map((r) => (
+                <li key={r.id} className="py-2 text-sm">
+                  <p className="font-medium">{r.topics.title}</p>
+                  <p className="text-xs text-muted">
+                    {bandText(r)} ·{" "}
+                    <Link href={`/s/reports/${r.id}`} className="font-medium text-accent underline">
+                      View report
+                    </Link>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
         <Card title="Topics you have registered">
           {topics.length === 0 ? (
@@ -78,17 +102,15 @@ export default async function StudentHome() {
               start a lesson.
             </EmptyState>
           ) : (
-            <ul className="divide-y divide-line">
-              {topics.slice(0, 6).map((t) => (
-                <li key={t.id} className="py-2 text-sm">
-                  <p className="font-medium">{t.topics.title}</p>
-                  <p className="text-xs text-muted">
-                    {t.topics.chapters.subjects.name} ·{" "}
-                    {sourceLabel(t.learning_source)} · learned {t.learned_on}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <TopicList
+              topics={topics.slice(0, 6)}
+              assessable={assessable}
+              open={open}
+              results={results}
+              studentId={student.id}
+              base="/s"
+              canStart={student.consent_status === "granted"}
+            />
           )}
         </Card>
         <Card title="Upcoming reassessments">
