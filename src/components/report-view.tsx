@@ -295,7 +295,7 @@ export function ReportView({
 
       {role !== "student" && <ParentSection r={r} review={review} />}
 
-      <NextSteps r={r} review={review} />
+      <NextSteps r={r} review={review} canAct={role !== "teacher"} />
 
       <Link href={backHref} className="inline-block text-sm font-medium text-accent underline print:hidden">
         Back to overview

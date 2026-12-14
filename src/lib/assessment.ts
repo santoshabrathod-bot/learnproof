@@ -61,7 +61,7 @@ export async function getAssessableTopics(topicIds: string[]): Promise<Set<strin
 // Topic ids with an assessment started but not finished, mapped to its id.
 export async function getOpenAssessments(studentId?: string): Promise<Map<string, string>> {
   const supabase = await createClient();
-  let q = supabase.from("assessments").select("id, topic_id").eq("status", "in_progress");
+  let q = supabase.from("assessments").select("id, topic_id").eq("status", "in_progress").eq("kind", "initial");
   if (studentId) q = q.eq("student_id", studentId);
   const { data } = await q.returns<{ id: string; topic_id: string }[]>();
   return new Map((data ?? []).map((a) => [a.topic_id, a.id]));
@@ -136,5 +136,29 @@ export async function getFeedback(assessmentId: string): Promise<FeedbackRow | n
     .select("assessment_id, items, model, prompt_version, validation_status")
     .eq("assessment_id", assessmentId)
     .maybeSingle<FeedbackRow>();
+  return data ?? null;
+}
+
+export type FollowupGap = { code: string; title: string; suspected: string | null; asked: number; correct: number; again: number };
+
+export type FollowupRow = {
+  assessment_id: string;
+  source_result: string;
+  student_id: string;
+  items: ReviewItem[];
+  gaps: FollowupGap[];
+  uses_unreviewed: boolean;
+  created_at: string;
+  topics: { title: string };
+  students: { full_name: string } | null;
+};
+
+export async function getFollowup(assessmentId: string): Promise<FollowupRow | null> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("followup_results")
+    .select("assessment_id, source_result, student_id, items, gaps, uses_unreviewed, created_at, topics(title), students(full_name)")
+    .eq("assessment_id", assessmentId)
+    .maybeSingle<FollowupRow>();
   return data ?? null;
 }

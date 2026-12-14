@@ -17,6 +17,7 @@ const known: [string, string][] = [
   ["answer every question", "Answer every question before finishing."],
   ["already finished", "This assessment is already finished."],
   ["is finished", "This assessment is already finished."],
+  ["no follow-up questions", "There are no follow-up questions for these gaps yet."],
 ];
 
 function friendly(message: string) {
@@ -86,4 +87,28 @@ export async function finishAssessment(_: ActionState, formData: FormData): Prom
   revalidatePath("/s");
   revalidatePath("/p");
   redirect(`${basePath(profile.role)}/reports/${data}`);
+}
+
+export async function startFollowup(_: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = z.object({ resultId: z.string().uuid() }).safeParse({ resultId: formData.get("resultId") });
+  if (!parsed.success) return { error: "Something went wrong. Please try again." };
+  const profile = await getProfile();
+  if (!profile) redirect("/login");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("start_followup", { p_result: parsed.data.resultId });
+  if (error || !data) return { error: friendly(error?.message ?? "") };
+  redirect(`${basePath(profile.role)}/assess/${data}`);
+}
+
+export async function finishFollowup(_: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = z.object({ assessmentId: z.string().uuid() }).safeParse({ assessmentId: formData.get("assessmentId") });
+  if (!parsed.success) return { error: "Something went wrong. Please try again." };
+  const profile = await getProfile();
+  if (!profile) redirect("/login");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("finish_followup", { p_assessment: parsed.data.assessmentId });
+  if (error || !data) return { error: friendly(error?.message ?? "") };
+  revalidatePath("/s");
+  revalidatePath("/p");
+  redirect(`${basePath(profile.role)}/followups/${data}`);
 }
