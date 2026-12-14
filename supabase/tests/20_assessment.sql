@@ -249,3 +249,10 @@ select set_config('request.jwt.claim.sub', :'ao', false);
 set role authenticated;
 select t.ok((select count(*) = 0 from review_feedback), 'unrelated parent cannot read feedback');
 reset role;
+
+-- ===== Follow-up pool never joins the first assessment =====
+select t.ok((select count(*) = 12 from questions where pool = 'followup'), 'twelve follow-up questions exist');
+select t.ok((select count(*) = 12 from questions where pool = 'core' and authored_by = 'claude_draft' and topic_id = :'frac_topic'), 'core pool for the topic is still twelve questions');
+select t.ok((select bool_and(pool = 'core') from questions where id = any (select unnest(blueprint) from assessments)), 'the first assessment used only core questions');
+select t.ok((select count(*) = 0 from question_keys k join questions q on q.id = k.question_id where q.pool = 'followup' and jsonb_array_length(k.solution_steps) = 0 and k.solution_spec is null), 'every follow-up question has a solution');
+select t.ok((select bool_and(public.frac_eq(public.fraction_product_steps(k.solution_spec->'operands'->>0, k.solution_spec->'operands'->>1)->>'answer', coalesce((select (regexp_match(o->>'text', '^\s*(-?\d+\s*/\s*\d+)'))[1] from jsonb_array_elements(q.options) o where o->>'id' = k.correct), k.correct))) from question_keys k join questions q on q.id = k.question_id where q.pool = 'followup' and k.solution_spec is not null), 'every follow-up calculation matches its approved answer');
