@@ -3,11 +3,11 @@
 select t.ok((select count(*) = 8 from public.question_archetypes), 'archetypes seeded');
 select t.ok((select bool_and(abs(public.vector_total(default_vector) - 1) < 0.0001) from public.question_archetypes), 'archetype vectors total 1');
 select t.ok((select count(*) = 24 from public.questions where archetype_code = 'legacy_single_dimension'), 'prototype questions backfilled');
-select t.ok((select count(*) = 24 from public.question_weight_vectors_current), 'every question has a vector');
-select t.ok((select count(*) = 24 from public.question_weight_vectors_current where abs(w1 + w2 + w3 + w4 + w5 + w6 - 1) < 0.0001), 'backfilled vectors total 1');
-select t.ok((select bool_and(v.w3 = 1) from public.questions q join public.question_weight_vectors_current v on v.question_id = q.id where q.dimension = 'reasoning'), 'reasoning maps to P3');
-select t.ok((select bool_and(v.w6 = 1) from public.questions q join public.question_weight_vectors_current v on v.question_id = q.id where q.dimension = 'independent_execution'), 'independent maps to P6');
-select t.ok((select bool_and(v.w5 = 1) from public.questions q join public.question_weight_vectors_current v on v.question_id = q.id where q.dimension = 'comprehension'), 'comprehension maps to P5');
+select t.ok((select count(*) = (select count(*) from public.questions where archetype_code is not null) from public.question_weight_vectors_current), 'every question has a vector');
+select t.ok((select count(*) = (select count(*) from public.questions where archetype_code is not null) from public.question_weight_vectors_current where abs(w1 + w2 + w3 + w4 + w5 + w6 - 1) < 0.0001), 'vectors total 1');
+select t.ok((select bool_and(v.w3 = 1) from public.questions q join public.question_weight_vectors_current v on v.question_id = q.id where q.dimension = 'reasoning' and q.archetype_code = 'legacy_single_dimension'), 'reasoning maps to P3');
+select t.ok((select bool_and(v.w6 = 1) from public.questions q join public.question_weight_vectors_current v on v.question_id = q.id where q.dimension = 'independent_execution' and q.archetype_code = 'legacy_single_dimension'), 'independent maps to P6');
+select t.ok((select bool_and(v.w5 = 1) from public.questions q join public.question_weight_vectors_current v on v.question_id = q.id where q.dimension = 'comprehension' and q.archetype_code = 'legacy_single_dimension'), 'comprehension maps to P5');
 
 -- A vector that does not total 1 is refused.
 do $$ declare qid uuid; begin
