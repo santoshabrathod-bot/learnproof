@@ -7,6 +7,9 @@ import { ReviewSection, type ReportRole } from "@/components/review-section";
 import type { FeedbackRow, ResultRow, ReviewRow } from "@/lib/assessment";
 import {
   DIMENSIONS,
+  compareResults,
+  gapChanges,
+  skillChanges,
   EVIDENCE_LABEL,
   SIGNAL_LABEL,
   bandText,
@@ -125,11 +128,74 @@ function SkillRow({ label, hint, tip, d }: { label: string; hint: string; tip: s
   );
 }
 
+const VERDICT_STYLE = {
+  improved: "border-emerald-200 bg-emerald-50 text-emerald-900",
+  lower: "border-amber-200 bg-amber-50 text-amber-900",
+  unclear: "border-slate-200 bg-slate-50 text-slate-800",
+} as const;
+
+function Progress({ prev, cur }: { prev: ResultRow; cur: ResultRow }) {
+  const c = compareResults(prev, cur);
+  const skills = skillChanges(prev.dimension_scores, cur.dimension_scores);
+  const gaps = gapChanges(prev.misconceptions, cur.misconceptions);
+  return (
+    <Card title="Progress since the last assessment">
+      <div className={`rounded-lg border px-3 py-2 ${VERDICT_STYLE[c.verdict]}`}>
+        <p className="font-semibold">{c.headline}</p>
+        <p className="mt-1 text-sm">{c.detail}</p>
+      </div>
+      <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+        <div>
+          <dt className="text-xs text-muted">Last time ({c.days} {c.days === 1 ? "day" : "days"} earlier)</dt>
+          <dd className="font-medium">Range {Math.round(prev.overall_low)} – {Math.round(prev.overall_high)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">This time</dt>
+          <dd className="font-medium">Range {Math.round(cur.overall_low)} – {Math.round(cur.overall_high)}</dd>
+        </div>
+      </dl>
+      {skills.length > 0 && (
+        <div className="mt-3">
+          <p className="text-sm font-medium">Correct answers by skill</p>
+          <ul className="mt-1 divide-y divide-line text-sm">
+            {skills.map((k) => (
+              <li key={k.key} className="flex justify-between py-1.5">
+                <span>{k.label}</span>
+                <span className="text-muted">{k.before} → {k.after}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {gaps.length > 0 && (
+        <div className="mt-3">
+          <p className="text-sm font-medium">Suspected gaps</p>
+          <ul className="mt-1 divide-y divide-line text-sm">
+            {gaps.map((g) => (
+              <li key={g.code} className="flex flex-wrap justify-between gap-2 py-1.5">
+                <span>{g.title}</span>
+                <span className="text-muted">
+                  {g.before} → {g.after} {g.after === 0 ? "(not seen this time)" : g.before === 0 ? "(new)" : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="mt-3 text-xs text-muted">
+        Different questions were used where possible, so the two results are comparable but not identical in difficulty.
+        Counts are the number of answers that showed each pattern.
+      </p>
+    </Card>
+  );
+}
+
 export function ReportView({
   r,
   review,
   feedback,
   aiOn,
+  previous,
   role,
   backHref,
   crumbs,
@@ -138,6 +204,7 @@ export function ReportView({
   review: ReviewRow | null;
   feedback: FeedbackRow | null;
   aiOn: boolean;
+  previous: ResultRow | null;
   role: ReportRole;
   backHref: string;
   crumbs: { href: string; label: string }[];
@@ -181,7 +248,7 @@ export function ReportView({
                 : "border-emerald-200 bg-emerald-50 text-emerald-800"
             }
           >
-            Initial assessment · {r.uses_unreviewed ? "Teacher review pending" : "Questions teacher reviewed"}
+            {r.attempt_no > 1 ? `Assessment ${r.attempt_no}` : "Initial assessment"} · {r.uses_unreviewed ? "Teacher review pending" : "Questions teacher reviewed"}
           </Chip>
           <PrintButton />
         </div>
@@ -233,6 +300,8 @@ export function ReportView({
             : ""}
         </p>
       </Card>
+
+      {previous && <Progress prev={previous} cur={r} />}
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card title="What the assessment tells us">

@@ -98,3 +98,28 @@ describe("feedback check", () => {
     expect(checkFeedback("ok", src).ok).toBe(false);
   });
 });
+
+import { compareResults, gapChanges, skillChanges } from "@/lib/report";
+describe("comparing results", () => {
+  const base = { created_at: "2026-12-13T00:00:00Z", dimension_scores: {}, misconceptions: [] };
+  it("claims improvement only when the ranges do not overlap", () => {
+    const prev = { ...base, overall_score: 25, overall_low: 8, overall_high: 38 };
+    expect(compareResults(prev, { ...base, created_at: "2026-12-20T00:00:00Z", overall_score: 80, overall_low: 60, overall_high: 92 }).verdict).toBe("improved");
+    expect(compareResults(prev, { ...base, overall_score: 45, overall_low: 30, overall_high: 60 }).verdict).toBe("unclear");
+    expect(compareResults({ ...prev, overall_low: 60, overall_high: 90 }, { ...base, overall_score: 20, overall_low: 5, overall_high: 40 }).verdict).toBe("lower");
+  });
+  it("counts days between assessments", () => {
+    const prev = { ...base, overall_score: 25, overall_low: 8, overall_high: 38 };
+    expect(compareResults(prev, { ...base, created_at: "2026-12-20T00:00:00Z", overall_score: 30, overall_low: 10, overall_high: 45 }).days).toBe(7);
+  });
+  it("lists gaps that appeared, stayed or went away", () => {
+    const g = gapChanges([{ code: "a", title: "A", times: 2 }], [{ code: "b", title: "B", times: 1 }]);
+    expect(g.find((x) => x.code === "a")).toMatchObject({ before: 2, after: 0 });
+    expect(g.find((x) => x.code === "b")).toMatchObject({ before: 0, after: 1 });
+  });
+  it("compares only skills measured both times", () => {
+    const s = skillChanges({ recall: { measured: true, weight: 1, n: 2, correct: 1 } }, { recall: { measured: true, weight: 1, n: 2, correct: 2 }, reasoning: { measured: true, weight: 1, n: 2, correct: 1 } });
+    expect(s).toHaveLength(1);
+    expect(s[0]).toMatchObject({ before: "1 / 2", after: "2 / 2" });
+  });
+});

@@ -253,7 +253,7 @@ reset role;
 -- ===== Follow-up pool never joins the first assessment =====
 select t.ok((select count(*) = 12 from questions where pool = 'followup'), 'twelve follow-up questions exist');
 select t.ok((select count(*) = 12 from questions where pool = 'core' and authored_by = 'claude_draft' and topic_id = :'frac_topic'), 'core pool for the topic is still twelve questions');
-select t.ok((select bool_and(pool = 'core') from questions where id = any (select unnest(blueprint) from assessments)), 'the first assessment used only core questions');
+select t.ok((select bool_and(pool = 'core') from questions where id = any (select unnest(blueprint) from assessments where id = :'a')), 'the first assessment used only core questions');
 select t.ok((select count(*) = 0 from question_keys k join questions q on q.id = k.question_id where q.pool = 'followup' and jsonb_array_length(k.solution_steps) = 0 and k.solution_spec is null), 'every follow-up question has a solution');
 select t.ok((select bool_and(public.frac_eq(public.fraction_product_steps(k.solution_spec->'operands'->>0, k.solution_spec->'operands'->>1)->>'answer', coalesce((select (regexp_match(o->>'text', '^\s*(-?\d+\s*/\s*\d+)'))[1] from jsonb_array_elements(q.options) o where o->>'id' = k.correct), k.correct))) from question_keys k join questions q on q.id = k.question_id where q.pool = 'followup' and k.solution_spec is not null), 'every follow-up calculation matches its approved answer');
 
@@ -299,9 +299,29 @@ select set_config('request.jwt.claim.sub', :'ao', false);
 set role authenticated;
 select t.ok((select count(*) = 0 from followup_results), 'unrelated parent cannot read the follow-up result');
 reset role;
--- A new initial assessment is not confused with a finished follow-up.
+-- ===== Reassessment =====
+-- A repeat assessment starts as a normal (initial) assessment, draws on every pool and prefers unseen questions.
 select set_config('request.jwt.claim.sub', :'ak', false);
 set role authenticated;
 select public.start_assessment(:'child', :'frac_topic') as a2 \gset
-select t.ok((select kind = 'initial' from assessments where id = :'a2'), 'a new first assessment starts as initial');
+select t.ok((select kind = 'initial' from assessments where id = :'a2'), 'a repeat assessment starts as initial');
+select t.ok((select array_length(blueprint, 1) = 12 from assessments where id = :'a2'), 'the repeat assessment has the same length as the first');
+reset role;
+select t.ok((select count(*) >= 6 from assessments x, unnest(x.blueprint) b(id)
+             where x.id = :'a2' and not exists (select 1 from assessment_responses r join assessments y on y.id = r.assessment_id where y.student_id = x.student_id and r.question_id = b.id)),
+            'at least half of the repeat questions are new to the student');
+create temp table ans2 as
+  select b.id as qid, k.correct from assessments x, unnest(x.blueprint) b(id) join question_keys k on k.question_id = b.id where x.id = :'a2';
+grant select on ans2 to authenticated;
+select set_config('request.jwt.claim.sub', :'ak', false);
+set role authenticated;
+select count(*) as submitted2 from (select public.submit_answer(:'a2'::uuid, a.qid, a.correct) from ans2 a) s;
+select public.finish_assessment(:'a2') as r2 \gset
+reset role;
+select t.ok((select attempt_no = 2 and previous_result = :'src_result'::uuid from assessment_results where id = :'r2'), 'the second result is attempt 2 and points at the first');
+select t.ok((select attempt_no = 1 and previous_result is null from assessment_results where id = :'src_result'), 'the first result is attempt 1');
+select t.ok((select overall_score = 100 from assessment_results where id = :'r2'), 'all correct answers give a full score');
+select set_config('request.jwt.claim.sub', :'ao', false);
+set role authenticated;
+select t.ok((select count(*) = 0 from assessment_results where id = :'r2'), 'unrelated parent cannot read the new result');
 reset role;

@@ -231,3 +231,79 @@ export function parentPoints(
 export function reassessmentDates(from: Date, intervalsDays: number[]): Date[] {
   return intervalsDays.map((d) => new Date(from.getTime() + d * 86_400_000));
 }
+
+// ---------- comparing a result with the one before it ----------
+
+export type ComparableResult = {
+  created_at: string;
+  overall_score: number;
+  overall_low: number;
+  overall_high: number;
+  dimension_scores: Record<string, DimensionScore>;
+  misconceptions: { code: string; title: string; times: number }[];
+};
+
+export type Change = {
+  verdict: "improved" | "lower" | "unclear";
+  headline: string;
+  detail: string;
+  days: number;
+};
+
+export function daysBetween(a: string, b: string): number {
+  return Math.max(0, Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86_400_000));
+}
+
+// Only the two evidence-supported ranges decide the verdict. If they overlap, the difference
+// could be chance, so no change is claimed. This never uses the point estimate alone.
+export function compareResults(prev: ComparableResult, cur: ComparableResult): Change {
+  const days = daysBetween(prev.created_at, cur.created_at);
+  if (cur.overall_low > prev.overall_high) {
+    return {
+      verdict: "improved",
+      headline: "Higher than last time",
+      detail: "The two ranges do not overlap, so this is evidence of improvement. A third assessment would make it firmer.",
+      days,
+    };
+  }
+  if (cur.overall_high < prev.overall_low) {
+    return {
+      verdict: "lower",
+      headline: "Lower than last time",
+      detail: "The two ranges do not overlap. This may mean the idea has faded, or that this set of questions was harder.",
+      days,
+    };
+  }
+  return {
+    verdict: "unclear",
+    headline: "No reliable change yet",
+    detail: "The two ranges overlap, so the difference could be chance. No improvement is claimed from this result.",
+    days,
+  };
+}
+
+export type SkillChange = { key: string; label: string; before: string; after: string };
+
+export function skillChanges(prev: Record<string, DimensionScore>, cur: Record<string, DimensionScore>): SkillChange[] {
+  const out: SkillChange[] = [];
+  for (const d of DIMENSIONS) {
+    const p = prev[d.key];
+    const c = cur[d.key];
+    if (!p?.measured || !c?.measured) continue;
+    out.push({ key: d.key, label: d.label, before: `${p.correct ?? 0} / ${p.n ?? 0}`, after: `${c.correct ?? 0} / ${c.n ?? 0}` });
+  }
+  return out;
+}
+
+export type GapChange = { code: string; title: string; before: number; after: number };
+
+export function gapChanges(prev: ComparableResult["misconceptions"], cur: ComparableResult["misconceptions"]): GapChange[] {
+  const map = new Map<string, GapChange>();
+  for (const m of prev) map.set(m.code, { code: m.code, title: m.title, before: m.times, after: 0 });
+  for (const m of cur) {
+    const e = map.get(m.code);
+    if (e) e.after = m.times;
+    else map.set(m.code, { code: m.code, title: m.title, before: 0, after: m.times });
+  }
+  return [...map.values()].sort((a, b) => b.before + b.after - (a.before + a.after));
+}
