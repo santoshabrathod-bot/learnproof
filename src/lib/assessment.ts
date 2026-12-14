@@ -120,3 +120,21 @@ export async function getReview(assessmentId: string): Promise<ReviewRow | null>
     .maybeSingle<ReviewRow>();
   return data ?? null;
 }
+
+export type FeedbackRow = {
+  assessment_id: string;
+  items: { n: number; question_id: string; text: string; status: "validated" | "needs_review" }[];
+  model: string;
+  prompt_version: string;
+  validation_status: "validated" | "needs_review";
+};
+
+export async function getFeedback(assessmentId: string): Promise<FeedbackRow | null> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("review_feedback")
+    .select("assessment_id, items, model, prompt_version, validation_status")
+    .eq("assessment_id", assessmentId)
+    .maybeSingle<FeedbackRow>();
+  return data ?? null;
+}

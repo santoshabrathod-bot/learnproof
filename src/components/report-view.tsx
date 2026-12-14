@@ -4,7 +4,7 @@ import { PrintButton } from "@/components/print-button";
 import { Card } from "@/components/ui";
 import { NextSteps, ParentSection } from "@/components/guidance-sections";
 import { ReviewSection, type ReportRole } from "@/components/review-section";
-import type { ResultRow, ReviewRow } from "@/lib/assessment";
+import type { FeedbackRow, ResultRow, ReviewRow } from "@/lib/assessment";
 import {
   DIMENSIONS,
   EVIDENCE_LABEL,
@@ -128,12 +128,16 @@ function SkillRow({ label, hint, tip, d }: { label: string; hint: string; tip: s
 export function ReportView({
   r,
   review,
+  feedback,
+  aiOn,
   role,
   backHref,
   crumbs,
 }: {
   r: ResultRow;
   review: ReviewRow | null;
+  feedback: FeedbackRow | null;
+  aiOn: boolean;
   role: ReportRole;
   backHref: string;
   crumbs: { href: string; label: string }[];
@@ -287,7 +291,7 @@ export function ReportView({
         </Card>
       </div>
 
-      <ReviewSection review={review} role={role} />
+      <ReviewSection review={review} role={role} feedback={feedback} aiOn={aiOn} />
 
       {role !== "student" && <ParentSection r={r} review={review} />}
 

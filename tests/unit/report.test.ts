@@ -85,3 +85,16 @@ describe("parent and plan helpers", () => {
     expect(d[2].toISOString().slice(0, 10)).toBe("2027-01-12");
   });
 });
+
+import { checkFeedback } from "@/lib/feedback-check";
+describe("feedback check", () => {
+  const src = ["Work out 2/5 × 3/7", "5/12", "6/35", "2 × 3 = 6", "5 × 7 = 35"];
+  it("accepts feedback that only uses known numbers", () => {
+    expect(checkFeedback("You added the tops and bottoms to get 5/12. Multiply 2 × 3 = 6 and 5 × 7 = 35 to get 6/35.", src).ok).toBe(true);
+  });
+  it("rejects invented numbers, scoring talk and empty text", () => {
+    expect(checkFeedback("The answer is 7/12, so you were close to the right answer here.", src).ok).toBe(false);
+    expect(checkFeedback("Your score shows you should try 6/35 again with care.", src).ok).toBe(false);
+    expect(checkFeedback("ok", src).ok).toBe(false);
+  });
+});
