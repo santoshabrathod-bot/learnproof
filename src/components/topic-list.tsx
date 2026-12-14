@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { StartAssessmentButton } from "@/components/assessment";
+import { StartCognitiveButton } from "@/components/cognitive-assessment";
 import type { ResultRow } from "@/lib/assessment";
 import { bandText } from "@/lib/report";
 import type { RegisteredTopic } from "@/lib/curriculum";
@@ -14,6 +15,9 @@ export function TopicList({
   studentId,
   base,
   canStart,
+  cogReady,
+  cogOpen,
+  cogResults,
 }: {
   topics: RegisteredTopic[];
   assessable: Set<string>;
@@ -22,6 +26,9 @@ export function TopicList({
   studentId: string;
   base: string;
   canStart: boolean;
+  cogReady: Set<string>;
+  cogOpen: Map<string, string>;
+  cogResults: { id: string; topic_id: string }[];
 }) {
   return (
     <ul className="divide-y divide-line">
@@ -43,6 +50,21 @@ export function TopicList({
                   View report
                 </Link>
               </p>
+            ) : null}
+            {cogResults.find((c) => c.topic_id === t.topic_id) ? (
+              <p className="text-xs">
+                Cognitive check:{" "}
+                <Link href={`${base}/cognitive/${cogResults.find((c) => c.topic_id === t.topic_id)!.id}`} className="font-medium text-accent underline">
+                  View cognitive report
+                </Link>
+              </p>
+            ) : null}
+            {canStart && cogOpen.get(t.topic_id) ? (
+              <Link href={`${base}/cogassess/${cogOpen.get(t.topic_id)}`} className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 text-sm font-semibold text-ink hover:bg-slate-50">
+                Continue cognitive check
+              </Link>
+            ) : canStart && cogReady.has(t.topic_id) ? (
+              <StartCognitiveButton studentId={studentId} topicId={t.topic_id} label="Start cognitive check (pilot)" />
             ) : null}
             {!canStart ? null : openId ? (
               <Link

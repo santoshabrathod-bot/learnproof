@@ -36,6 +36,7 @@ export async function getResults(studentId?: string): Promise<ResultRow[]> {
   let q = supabase
     .from("assessment_results")
     .select(RESULT_COLUMNS)
+    .eq("scoring_version", "prototype-v1")
     .order("created_at", { ascending: false });
   if (studentId) q = q.eq("student_id", studentId);
   const { data } = await q.returns<ResultRow[]>();
@@ -164,3 +165,45 @@ export async function getFollowup(assessmentId: string): Promise<FollowupRow | n
     .maybeSingle<FollowupRow>();
   return data ?? null;
 }
+
+// Framework (cognitive) form: topics with a form ready, open attempts, and finished reports.
+export async function getCogReadyTopics(topicIds: string[]): Promise<Set<string>> {
+  if (topicIds.length === 0) return new Set();
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("cog_topics_ready", { p_topics: topicIds });
+  return new Set((data as string[] | null) ?? []);
+}
+
+export async function getOpenCog(studentId?: string): Promise<Map<string, string>> {
+  const supabase = await createClient();
+  let q = supabase.from("assessments").select("id, topic_id").eq("status", "in_progress").eq("kind", "cognitive");
+  if (studentId) q = q.eq("student_id", studentId);
+  const { data } = await q.returns<{ id: string; topic_id: string }[]>();
+  return new Map((data ?? []).map((a) => [a.topic_id, a.id]));
+}
+
+export async function getCogResults(studentId?: string): Promise<{ id: string; topic_id: string }[]> {
+  const supabase = await createClient();
+  let q = supabase
+    .from("assessment_results")
+    .select("id, topic_id")
+    .neq("scoring_version", "prototype-v1")
+    .order("created_at", { ascending: false });
+  if (studentId) q = q.eq("student_id", studentId);
+  const { data } = await q.returns<{ id: string; topic_id: string }[]>();
+  return data ?? [];
+}
+
+export type CogNext =
+  | { done: true; answered: number; total: number }
+  | {
+      done: false;
+      answered: number;
+      total: number;
+      question: {
+        id: string;
+        prompt: string;
+        section: string | null;
+        steps: { id: string; text: string; type: "mcq" | "fraction" | "text"; options: { id: string; text: string }[] | null }[];
+      };
+    };
