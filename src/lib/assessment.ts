@@ -18,6 +18,8 @@ export type ResultRow = {
   dimension_scores: Record<string, DimensionScore>;
   misconceptions: { code: string; title: string; description: string; times: number }[];
   uses_unreviewed: boolean;
+  attempt_no: number;
+  previous_result: string | null;
   created_at: string;
   topics: {
     title: string;
@@ -27,7 +29,7 @@ export type ResultRow = {
 };
 
 const RESULT_COLUMNS =
-  "id, assessment_id, student_id, topic_id, items_answered, overall_score, overall_low, overall_high, band, band_low, band_high, evidence, dimension_scores, misconceptions, uses_unreviewed, created_at, topics(title, chapters(title, subjects(name), classes(level))), students(full_name, class_level)";
+  "id, assessment_id, student_id, topic_id, items_answered, overall_score, overall_low, overall_high, band, band_low, band_high, evidence, dimension_scores, misconceptions, uses_unreviewed, attempt_no, previous_result, created_at, topics(title, chapters(title, subjects(name), classes(level))), students(full_name, class_level)";
 
 export async function getResults(studentId?: string): Promise<ResultRow[]> {
   const supabase = await createClient();
