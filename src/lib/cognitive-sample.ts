@@ -1,6 +1,6 @@
 // Sample report for the admin preview page: the blueprint's Class 10 Electricity test with invented marks,
 // scored by the real engine (cog_compute) and rules (cog_diagnose). Not a real student.
-import type { CogReport } from "@/lib/cognitive";
+import type { CogComparison, CogReport } from "@/lib/cognitive";
 
 export const SAMPLE_REPORT: CogReport = {
   "identity": {
@@ -501,4 +501,21 @@ export const SAMPLE_REPORT: CogReport = {
       "baseline_score": 51.79
     }
   ]
+};
+
+// An invented earlier check, so the sample shows the progress block.
+export const SAMPLE_COMPARISON: CogComparison = {
+  comparable: true,
+  reasons: [],
+  coverage_match: 0.92,
+  baseline_date: "2026-11-02",
+  days_between: 42,
+  changes: {
+    P1: { status: "steady", from: 80, to: 84.38, change: 4.38 },
+    P2: { status: "improved", from: 38, to: 51.79, change: 13.79 },
+    P3: { status: "steady", from: 58, to: 61.36, change: 3.36 },
+    P4: { status: "improved", from: 55, to: 71.7, change: 16.7 },
+    P5: { status: "steady", from: 74, to: 78.95, change: 4.95 },
+    P6: { status: "steady", from: 0, to: 3.33, change: 3.33 },
+  },
 };

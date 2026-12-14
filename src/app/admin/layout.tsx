@@ -13,6 +13,7 @@ export default async function AdminLayout({
       name={profile.full_name}
       nav={[
         { href: "/admin", label: "Curriculum coverage" },
+        { href: "/admin/framework", label: "Cognitive framework" },
         { href: "/admin/cognitive-sample", label: "Cognitive report sample" },
         { href: "#", label: "Question bank", soon: true },
         { href: "#", label: "AI monitoring", soon: true },

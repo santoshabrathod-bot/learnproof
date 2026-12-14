@@ -70,6 +70,23 @@ export type CogReport = {
   }[];
 };
 
+export type CogComparison = {
+  comparable: boolean;
+  reasons: string[];
+  coverage_match: number | null;
+  baseline_date: string;
+  days_between: number;
+  changes: Record<string, { status: "improved" | "steady" | "declined" | "not_comparable" | "not_measured_both_times"; from: number | null; to: number | null; change: number | null }>;
+};
+
+export const REASON_TEXT: Record<string, string> = {
+  items_missing: "the earlier questions were not saved, so we cannot show these were different questions",
+  shared_questions: "some of the same questions appeared both times",
+  coverage_below_minimum: "the two checks did not test the skills in similar amounts",
+  different_scoring_version: "the two checks were scored with different versions of the method",
+  later_result_not_later: "the dates do not line up",
+};
+
 export const BAND_LABEL: Record<BandCode, string> = {
   mastered: "Mastered",
   developing: "Developing",

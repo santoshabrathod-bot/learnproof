@@ -8,6 +8,8 @@ import {
   PARAM_ORDER,
   parentLine,
   studentLine,
+  REASON_TEXT,
+  type CogComparison,
   type CogParameter,
   type CogReport,
 } from "@/lib/cognitive";
@@ -82,18 +84,66 @@ function IndexCard({ title, idx, note }: { title: string; idx: { status: string;
   );
 }
 
+const CHANGE_STYLE = {
+  improved: "text-emerald-700",
+  steady: "text-slate-700",
+  declined: "text-rose-700",
+  not_comparable: "text-slate-500",
+  not_measured_both_times: "text-slate-500",
+} as const;
+const CHANGE_WORD = {
+  improved: "Improved",
+  steady: "About the same",
+  declined: "Lower",
+  not_comparable: "Not compared",
+  not_measured_both_times: "Not measured both times",
+} as const;
+
+// Progress is shown only between checks that are fairly comparable; otherwise the reason is given and no change is claimed.
+function Progress({ c, params }: { c: CogComparison; params: CogParameter[] }) {
+  const since = new Date(c.baseline_date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return (
+    <div className="mt-4 rounded-lg border border-line p-4">
+      <h3 className="text-sm font-semibold">Progress since {since} ({c.days_between} days ago)</h3>
+      {c.comparable ? null : (
+        <p className="mt-1 text-sm text-slate-700">
+          We cannot compare these two checks fairly: {c.reasons.map((r) => REASON_TEXT[r] ?? r).join("; ")}. No change is claimed.
+        </p>
+      )}
+      <ul className="mt-2 grid gap-x-8 gap-y-1 text-sm sm:grid-cols-2">
+        {params.map((p) => {
+          const ch = c.changes[p.code];
+          if (!ch) return null;
+          return (
+            <li key={p.code} className="flex items-baseline justify-between gap-2">
+              <span>{p.short_name}</span>
+              <span className={`tabular-nums ${CHANGE_STYLE[ch.status]}`}>
+                {CHANGE_WORD[ch.status]}
+                {c.comparable && ch.change !== null ? ` (${ch.change > 0 ? "+" : ""}${Math.round(ch.change)})` : ""}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-2 text-xs text-muted">A change counts only at 10 points or more, and only between checks that used different questions on a similar mix of skills.</p>
+    </div>
+  );
+}
+
 export function CognitiveReport({
   report,
   role,
   crumbs,
   backHref,
   sample = false,
+  comparison = null,
 }: {
   report: CogReport;
   role: Role;
   crumbs: { href: string; label: string }[];
   backHref: string;
   sample?: boolean;
+  comparison?: CogComparison | null;
 }) {
   const { identity: id, parameters: params, indices, findings, items, plan } = report;
   const date = new Date(id.taken_on).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -145,6 +195,7 @@ export function CognitiveReport({
           <IndexCard title="Foundation Index" idx={indices.foundation} note="Recall and concept clarity, out of 100." />
           <IndexCard title="CBSE Competency Index" idx={indices.competency} note="Reasoning, application, comprehension and independent solving, out of 100." />
         </div>
+        {comparison ? <Progress c={comparison} params={params} /> : null}
         <p className="mt-3 text-sm text-muted">
           Evidence: {scoredCount} of 6 parameters have enough questions to be scored. There is no single overall score, because the two indices answer different questions.
         </p>
