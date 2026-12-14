@@ -8,6 +8,7 @@ type AssessmentRow = {
   id: string;
   status: "in_progress" | "completed";
   uses_unreviewed: boolean;
+  kind: "initial" | "followup";
   topics: { title: string };
 };
 
@@ -17,11 +18,12 @@ export async function AssessmentView({ id, base }: { id: string; base: string })
   const supabase = await createClient();
   const { data: a } = await supabase
     .from("assessments")
-    .select("id, status, uses_unreviewed, topics(title)")
+    .select("id, status, uses_unreviewed, kind, topics(title)")
     .eq("id", id)
     .maybeSingle<AssessmentRow>();
   if (!a) notFound();
   if (a.status === "completed") {
+    if (a.kind === "followup") redirect(`${base}/followups/${id}`);
     const { data: r } = await supabase
       .from("assessment_results")
       .select("id")
@@ -45,7 +47,11 @@ export async function AssessmentView({ id, base }: { id: string; base: string })
     <>
       <PageTitle
         title={a.topics.title}
-        subtitle="Answer on your own. You will not see right or wrong marks until the end."
+        subtitle={
+          a.kind === "followup"
+            ? "A short check on the gaps from the report. Answer on your own. This does not change the report or give a score."
+            : "Answer on your own. You will not see right or wrong marks until the end."
+        }
       />
       {a.uses_unreviewed ? (
         <div className="mb-4">
@@ -76,7 +82,7 @@ export async function AssessmentView({ id, base }: { id: string; base: string })
         {next.done ? (
           <div className="space-y-3">
             <p className="text-base">You have answered every question.</p>
-            <FinishForm assessmentId={id} />
+            <FinishForm assessmentId={id} kind={a.kind} />
           </div>
         ) : (
           <AnswerForm

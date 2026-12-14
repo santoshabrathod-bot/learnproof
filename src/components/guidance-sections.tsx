@@ -1,3 +1,4 @@
+import { StartFollowupButton } from "@/components/assessment";
 import { Card } from "@/components/ui";
 import type { ResultRow } from "@/lib/assessment";
 import { gapPriority, parentPoints, reassessmentDates, strategyFor } from "@/lib/report";
@@ -39,7 +40,7 @@ export function ParentSection({ r, review }: { r: ResultRow; review: ReviewRow |
   );
 }
 
-export function NextSteps({ r, review }: { r: ResultRow; review: ReviewRow | null }) {
+export function NextSteps({ r, review, canAct }: { r: ResultRow; review: ReviewRow | null; canAct: boolean }) {
   const dates = reassessmentDates(new Date(r.created_at), INTERVALS);
   const fmt = (d: Date) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
   return (
@@ -72,6 +73,14 @@ export function NextSteps({ r, review }: { r: ResultRow; review: ReviewRow | nul
             );
           })}
         </ol>
+      )}
+      {canAct && r.misconceptions.length > 0 && (
+        <div className="mt-3 print:hidden">
+          <p className="mb-2 text-sm text-muted">
+            A short check of 2 to 6 questions on these gaps. It does not change this report or give a score.
+          </p>
+          <StartFollowupButton resultId={r.id} />
+        </div>
       )}
       <p className="mt-3 text-sm">
         <span className="font-medium">Reassessment plan:</span> check again around {dates.map(fmt).join(", ")} with a new

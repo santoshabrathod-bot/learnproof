@@ -3,6 +3,8 @@
 import { useActionState } from "react";
 import {
   finishAssessment,
+  finishFollowup,
+  startFollowup,
   startAssessment,
   submitAnswer,
 } from "@/app/actions/assessment";
@@ -108,15 +110,28 @@ export function AnswerForm({
   );
 }
 
-export function FinishForm({ assessmentId }: { assessmentId: string }) {
-  const [state, action, pending] = useActionState(finishAssessment, initialState);
+export function FinishForm({ assessmentId, kind = "initial" }: { assessmentId: string; kind?: "initial" | "followup" }) {
+  const [state, action, pending] = useActionState(kind === "followup" ? finishFollowup : finishAssessment, initialState);
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="assessmentId" value={assessmentId} />
       <Problem state={state} />
       <Button type="submit" disabled={pending}>
-        {pending ? "Working out your report…" : "See the report"}
+        {pending ? "Working it out…" : kind === "followup" ? "See the check result" : "See the report"}
       </Button>
+    </form>
+  );
+}
+
+export function StartFollowupButton({ resultId }: { resultId: string }) {
+  const [state, action, pending] = useActionState(startFollowup, initialState);
+  return (
+    <form action={action} className="space-y-2">
+      <input type="hidden" name="resultId" value={resultId} />
+      <Button type="submit" variant="secondary" disabled={pending}>
+        {pending ? "Starting…" : "Check these gaps again"}
+      </Button>
+      <Problem state={state} />
     </form>
   );
 }

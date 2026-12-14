@@ -184,7 +184,7 @@ select t.fails($$select public.next_question(gen_random_uuid())$$, 'anonymous ca
 reset role;
 
 -- During an active assessment nothing about answers or solutions is readable.
-insert into app_config (key, version, value) values ('assessment.allow_unreviewed_questions', 3, 'true');
+insert into app_config (key, version, value) select 'assessment.allow_unreviewed_questions', max(version) + 1, 'true' from app_config where key = 'assessment.allow_unreviewed_questions';
 select set_config('request.jwt.claim.sub', :'ak', false);
 set role authenticated;
 select public.start_assessment(:'child', :'frac_topic') as live \gset
@@ -256,3 +256,52 @@ select t.ok((select count(*) = 12 from questions where pool = 'core' and authore
 select t.ok((select bool_and(pool = 'core') from questions where id = any (select unnest(blueprint) from assessments)), 'the first assessment used only core questions');
 select t.ok((select count(*) = 0 from question_keys k join questions q on q.id = k.question_id where q.pool = 'followup' and jsonb_array_length(k.solution_steps) = 0 and k.solution_spec is null), 'every follow-up question has a solution');
 select t.ok((select bool_and(public.frac_eq(public.fraction_product_steps(k.solution_spec->'operands'->>0, k.solution_spec->'operands'->>1)->>'answer', coalesce((select (regexp_match(o->>'text', '^\s*(-?\d+\s*/\s*\d+)'))[1] from jsonb_array_elements(q.options) o where o->>'id' = k.correct), k.correct))) from question_keys k join questions q on q.id = k.question_id where q.pool = 'followup' and k.solution_spec is not null), 'every follow-up calculation matches its approved answer');
+
+-- ===== Follow-up check =====
+insert into app_config (key, version, value) select 'assessment.allow_unreviewed_questions', max(version) + 1, 'true' from app_config where key = 'assessment.allow_unreviewed_questions';
+select id as src_result from assessment_results where assessment_id = :'a' \gset
+select set_config('request.jwt.claim.sub', :'ao', false);
+set role authenticated;
+select t.fails(format($$select public.start_followup(%L)$$, :'src_result'), 'unrelated parent cannot start a follow-up');
+reset role;
+select set_config('request.jwt.claim.sub', :'ak', false);
+set role authenticated;
+select public.start_followup(:'src_result') as f \gset
+select t.ok(public.start_followup(:'src_result') = :'f'::uuid, 'starting a follow-up again resumes it');
+select t.ok((select array_length(blueprint, 1) between 2 and 6 from assessments where id = :'f'), 'follow-up has between 2 and 6 questions');
+reset role;
+select t.ok((select bool_and(q.pool = 'followup') from assessments x, unnest(x.blueprint) b(id) join questions q on q.id = b.id where x.id = :'f'), 'follow-up uses only follow-up questions');
+select set_config('request.jwt.claim.sub', :'ak', false);
+set role authenticated;
+select t.fails(format($$select public.finish_followup(%L)$$, :'f'), 'cannot finish a follow-up before answering');
+select t.fails(format($$select public.finish_assessment(%L)$$, :'f'), 'the normal finish refuses a follow-up');
+reset role;
+-- Answer each follow-up question with a known wrong answer.
+create temp table ans as
+  select b.id as qid, (select w.key from jsonb_each_text(k.wrong_answers) w limit 1) as wrong
+  from assessments x, unnest(x.blueprint) b(id) join question_keys k on k.question_id = b.id where x.id = :'f';
+grant select on ans to authenticated;
+select set_config('request.jwt.claim.sub', :'ak', false);
+set role authenticated;
+select count(*) as submitted from (select public.submit_answer(:'f'::uuid, a.qid, a.wrong) from ans a) s;
+select public.finish_followup(:'f');
+select t.ok((select count(*) = 1 from followup_results where assessment_id = :'f'), 'follow-up result is saved');
+select t.ok((select bool_and((g->>'again')::int > 0 and (g->>'correct')::int = 0) from followup_results r, jsonb_array_elements(r.gaps) g), 'wrong answers show the pattern again and no gap is marked correct');
+select t.fails($$update followup_results set uses_unreviewed = false$$, 'follow-up results are append-only');
+reset role;
+select t.ok((select count(*) = 1 from assessment_results where id = :'src_result'), 'the original report is untouched');
+select t.ok((select count(*) = 1 from assessment_reviews where assessment_id = :'a'), 'the original review is untouched');
+select set_config('request.jwt.claim.sub', :'ap', false);
+set role authenticated;
+select t.ok((select count(*) = 1 from followup_results), 'parent can read the follow-up result');
+reset role;
+select set_config('request.jwt.claim.sub', :'ao', false);
+set role authenticated;
+select t.ok((select count(*) = 0 from followup_results), 'unrelated parent cannot read the follow-up result');
+reset role;
+-- A new initial assessment is not confused with a finished follow-up.
+select set_config('request.jwt.claim.sub', :'ak', false);
+set role authenticated;
+select public.start_assessment(:'child', :'frac_topic') as a2 \gset
+select t.ok((select kind = 'initial' from assessments where id = :'a2'), 'a new first assessment starts as initial');
+reset role;
