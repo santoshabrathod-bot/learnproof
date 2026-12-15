@@ -14,6 +14,9 @@ export default function LoginPage() {
       <Card title="Sign in" className="mt-6">
         <LoginForm />
         <p className="mt-4 text-sm text-muted">
+          Students without an email: use the username and password your parent made for you.
+        </p>
+        <p className="mt-2 text-sm text-muted">
           New here?{" "}
           <Link href="/signup" className="font-medium text-accent underline">
             Create an account
