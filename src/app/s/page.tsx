@@ -13,7 +13,7 @@ import {
   ParentLinkCodeButton,
 } from "@/components/forms";
 import { TopicList } from "@/components/topic-list";
-import { getAssessableTopics, getOpenAssessments, getResults } from "@/lib/assessment";
+import { getAssessableTopics, getCogReadyTopics, getCogResults, getOpenAssessments, getOpenCog, getResults } from "@/lib/assessment";
 import { getRegisteredTopics, getVisibleStudents } from "@/lib/curriculum";
 import { bandText } from "@/lib/report";
 
@@ -44,10 +44,13 @@ export default async function StudentHome() {
     );
   }
   const topics = await getRegisteredTopics(student.id);
-  const [assessable, open, results] = await Promise.all([
+  const [assessable, open, results, cogReady, cogOpen, cogResults] = await Promise.all([
     getAssessableTopics(topics.map((t) => t.topic_id)),
     getOpenAssessments(student.id),
     getResults(student.id),
+    getCogReadyTopics(topics.map((t) => t.topic_id)),
+    getOpenCog(student.id),
+    getCogResults(student.id),
   ]);
   return (
     <>
@@ -110,6 +113,9 @@ export default async function StudentHome() {
               studentId={student.id}
               base="/s"
               canStart={student.consent_status === "granted"}
+              cogReady={cogReady}
+              cogOpen={cogOpen}
+              cogResults={cogResults}
             />
           )}
         </Card>

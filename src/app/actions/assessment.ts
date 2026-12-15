@@ -17,6 +17,7 @@ const known: [string, string][] = [
   ["answer every question", "Answer every question before finishing."],
   ["already finished", "This assessment is already finished."],
   ["is finished", "This assessment is already finished."],
+  ["answer every question first", "Answer every question before finishing."],
   ["no follow-up questions", "There are no follow-up questions for these gaps yet."],
 ];
 
@@ -111,4 +112,53 @@ export async function finishFollowup(_: ActionState, formData: FormData): Promis
   revalidatePath("/s");
   revalidatePath("/p");
   redirect(`${basePath(profile.role)}/followups/${data}`);
+}
+
+export async function startCognitive(_: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = startSchema.safeParse({ studentId: formData.get("studentId"), topicId: formData.get("topicId") });
+  if (!parsed.success) return { error: "Something went wrong. Please try again." };
+  const profile = await getProfile();
+  if (!profile) redirect("/login");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("cog_start", {
+    p_student: parsed.data.studentId,
+    p_topic: parsed.data.topicId,
+  });
+  if (error || !data) return { error: friendly(error?.message ?? "") };
+  redirect(`${basePath(profile.role)}/cogassess/${data}`);
+}
+
+export async function submitCognitive(_: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = z
+    .object({ assessmentId: z.string().uuid(), questionId: z.string().uuid() })
+    .safeParse({ assessmentId: formData.get("assessmentId"), questionId: formData.get("questionId") });
+  if (!parsed.success) return { error: "Something went wrong. Please try again." };
+  // Each part arrives as a field named "step:<id>".
+  const answers: Record<string, string> = {};
+  for (const [k, v] of formData.entries()) {
+    if (k.startsWith("step:") && typeof v === "string") answers[k.slice(5, 45)] = v.trim().slice(0, 40);
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cog_submit", {
+    p_assessment: parsed.data.assessmentId,
+    p_question: parsed.data.questionId,
+    p_answers: answers,
+  });
+  if (error) return { error: friendly(error.message) };
+  revalidatePath(`/s/cogassess/${parsed.data.assessmentId}`);
+  revalidatePath(`/p/cogassess/${parsed.data.assessmentId}`);
+  return { ok: true };
+}
+
+export async function finishCognitive(_: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = z.object({ assessmentId: z.string().uuid() }).safeParse({ assessmentId: formData.get("assessmentId") });
+  if (!parsed.success) return { error: "Something went wrong. Please try again." };
+  const profile = await getProfile();
+  if (!profile) redirect("/login");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("cog_finish", { p_assessment: parsed.data.assessmentId });
+  if (error || !data) return { error: friendly(error?.message ?? "") };
+  revalidatePath("/s");
+  revalidatePath("/p");
+  redirect(`${basePath(profile.role)}/cognitive/${data}`);
 }

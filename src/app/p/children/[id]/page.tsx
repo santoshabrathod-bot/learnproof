@@ -11,7 +11,7 @@ import {
 } from "@/lib/curriculum";
 import { createClient } from "@/lib/supabase/server";
 import { TopicList } from "@/components/topic-list";
-import { getAssessableTopics, getOpenAssessments, getResults } from "@/lib/assessment";
+import { getAssessableTopics, getCogReadyTopics, getCogResults, getOpenAssessments, getOpenCog, getResults } from "@/lib/assessment";
 import { bandText } from "@/lib/report";
 
 export const metadata: Metadata = { title: "Child overview" };
@@ -44,10 +44,13 @@ export default async function ChildPage({
       .order("started_at", { ascending: false })
       .returns<Enrollment[]>(),
   ]);
-  const [assessable, open, results] = await Promise.all([
+  const [assessable, open, results, cogReady, cogOpen, cogResults] = await Promise.all([
     getAssessableTopics(topics.map((t) => t.topic_id)),
     getOpenAssessments(id),
     getResults(id),
+    getCogReadyTopics(topics.map((t) => t.topic_id)),
+    getOpenCog(id),
+    getCogResults(id),
   ]);
   const active = (enrollments ?? []).filter((e) => e.status === "active");
   return (
@@ -103,6 +106,9 @@ export default async function ChildPage({
               studentId={id}
               base="/p"
               canStart={student.consent_status === "granted"}
+              cogReady={cogReady}
+              cogOpen={cogOpen}
+              cogResults={cogResults}
             />
           )}
         </Card>
