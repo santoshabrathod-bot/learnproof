@@ -40,6 +40,41 @@ export async function startAssessment(_: ActionState, formData: FormData): Promi
   const profile = await getProfile();
   if (!profile) redirect("/login");
   const supabase = await createClient();
+  // The home page offers other topics from a chapter the family already registered.
+  // Register this topic first, reusing how and when they said the chapter was learned.
+  const { data: already } = await supabase
+    .from("student_topics")
+    .select("id")
+    .eq("student_id", parsed.data.studentId)
+    .eq("topic_id", parsed.data.topicId)
+    .maybeSingle();
+  if (!already) {
+    const { data: topic } = await supabase
+      .from("topics")
+      .select("chapter_id")
+      .eq("id", parsed.data.topicId)
+      .maybeSingle<{ chapter_id: string }>();
+    const { data: mine } = topic
+      ? await supabase
+          .from("student_topics")
+          .select("learning_source, learned_on, topics!inner(chapter_id)")
+          .eq("student_id", parsed.data.studentId)
+          .eq("topics.chapter_id", topic.chapter_id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .returns<{ learning_source: string; learned_on: string }[]>()
+      : { data: null };
+    const from = mine?.[0];
+    if (!from) return { error: "Register this topic first, then start the assessment." };
+    const { error: regError } = await supabase.rpc("register_topic", {
+      p_student: parsed.data.studentId,
+      p_topic: parsed.data.topicId,
+      p_source: from.learning_source,
+      p_learned_on: from.learned_on,
+      p_confidence: null,
+    });
+    if (regError) return { error: friendly(regError.message) };
+  }
   const { data, error } = await supabase.rpc("start_assessment", {
     p_student: parsed.data.studentId,
     p_topic: parsed.data.topicId,

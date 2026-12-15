@@ -93,3 +93,31 @@ export async function getRegisteredTopics(
   const { data } = await q.returns<RegisteredTopic[]>();
   return data ?? [];
 }
+
+export type SiblingTopic = { id: string; title: string; chapterTitle: string };
+
+// Other topics in the chapters a student has registered, so the home page can offer
+// an assessment without making the family pick the topic again.
+export async function getSiblingTopics(
+  registeredTopicIds: string[],
+): Promise<SiblingTopic[]> {
+  if (registeredTopicIds.length === 0) return [];
+  const supabase = await createClient();
+  const { data: mine } = await supabase
+    .from("topics")
+    .select("chapter_id")
+    .in("id", registeredTopicIds)
+    .returns<{ chapter_id: string }[]>();
+  const chapterIds = [...new Set((mine ?? []).map((t) => t.chapter_id))];
+  if (chapterIds.length === 0) return [];
+  const { data } = await supabase
+    .from("topics")
+    .select("id, title, sort_order, chapters!inner(title)")
+    .in("chapter_id", chapterIds)
+    .eq("status", "active")
+    .order("sort_order")
+    .returns<{ id: string; title: string; sort_order: number; chapters: { title: string } }[]>();
+  return (data ?? [])
+    .filter((t) => !registeredTopicIds.includes(t.id) && t.title !== "Whole chapter")
+    .map((t) => ({ id: t.id, title: t.title, chapterTitle: t.chapters.title }));
+}

@@ -18,7 +18,7 @@ import { PracticeDigest } from "@/components/practice-digest";
 import { BadgeRow, SprintCard } from "@/components/sprint-card";
 import { getAvailableWorkouts, getAwards, getDigest, getRecommendedWorkouts, getSprint } from "@/lib/workout";
 import { getAssessableTopics, getCogReadyTopics, getCogResults, getOpenAssessments, getOpenCog, getResults } from "@/lib/assessment";
-import { getRegisteredTopics, getVisibleStudents } from "@/lib/curriculum";
+import { getRegisteredTopics, getSiblingTopics, getVisibleStudents } from "@/lib/curriculum";
 import { bandText } from "@/lib/report";
 
 export const metadata: Metadata = { title: "My Performance" };
@@ -48,8 +48,10 @@ export default async function StudentHome() {
     );
   }
   const topics = await getRegisteredTopics(student.id);
+  const siblings = await getSiblingTopics(topics.map((t) => t.topic_id));
+  const checkIds = [...topics.map((t) => t.topic_id), ...siblings.map((t) => t.id)];
   const [assessable, open, results, cogReady, cogOpen, cogResults, workouts, recommended, sprint, awards, digest] = await Promise.all([
-    getAssessableTopics(topics.map((t) => t.topic_id)),
+    getAssessableTopics(checkIds),
     getOpenAssessments(student.id),
     getResults(student.id),
     getCogReadyTopics(topics.map((t) => t.topic_id)),
@@ -125,6 +127,7 @@ export default async function StudentHome() {
               cogReady={cogReady}
               cogOpen={cogOpen}
               cogResults={cogResults}
+              siblings={siblings}
             />
           )}
         </Card>

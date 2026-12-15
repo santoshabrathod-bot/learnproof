@@ -7,6 +7,7 @@ import { endEnrollment } from "@/app/actions/family";
 import {
   getPolicyVersion,
   getRegisteredTopics,
+  getSiblingTopics,
   getVisibleStudents,
 } from "@/lib/curriculum";
 import { createClient } from "@/lib/supabase/server";
@@ -48,8 +49,10 @@ export default async function ChildPage({
       .order("started_at", { ascending: false })
       .returns<Enrollment[]>(),
   ]);
+  const siblings = await getSiblingTopics(topics.map((t) => t.topic_id));
+  const checkIds = [...topics.map((t) => t.topic_id), ...siblings.map((t) => t.id)];
   const [assessable, open, results, cogReady, cogOpen, cogResults, workouts, recommended, sprint, awards, digest] = await Promise.all([
-    getAssessableTopics(topics.map((t) => t.topic_id)),
+    getAssessableTopics(checkIds),
     getOpenAssessments(id),
     getResults(id),
     getCogReadyTopics(topics.map((t) => t.topic_id)),
@@ -118,6 +121,7 @@ export default async function ChildPage({
               cogReady={cogReady}
               cogOpen={cogOpen}
               cogResults={cogResults}
+              siblings={siblings}
             />
           )}
         </Card>

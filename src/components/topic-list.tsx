@@ -3,7 +3,7 @@ import { StartAssessmentButton } from "@/components/assessment";
 import { StartCognitiveButton } from "@/components/cognitive-assessment";
 import type { ResultRow } from "@/lib/assessment";
 import { bandText } from "@/lib/report";
-import type { RegisteredTopic } from "@/lib/curriculum";
+import type { RegisteredTopic, SiblingTopic } from "@/lib/curriculum";
 import { sourceLabel } from "@/lib/roles";
 
 // Registered topics, each with the right next action: start, continue or view the last report.
@@ -18,6 +18,7 @@ export function TopicList({
   cogReady,
   cogOpen,
   cogResults,
+  siblings = [],
 }: {
   topics: RegisteredTopic[];
   assessable: Set<string>;
@@ -29,8 +30,11 @@ export function TopicList({
   cogReady: Set<string>;
   cogOpen: Map<string, string>;
   cogResults: { id: string; topic_id: string }[];
+  siblings?: SiblingTopic[];
 }) {
+  const ready = siblings.filter((t) => assessable.has(t.id) || open.has(t.id));
   return (
+    <>
     <ul className="divide-y divide-line">
       {topics.map((t) => {
         const latest = results.find((r) => r.topic_id === t.topic_id);
@@ -86,5 +90,31 @@ export function TopicList({
         );
       })}
     </ul>
+    {canStart && ready.length > 0 ? (
+      <div className="mt-4 space-y-2 border-t border-line pt-3">
+        <p className="text-sm font-semibold">Ready to assess in your chapters</p>
+        <ul className="divide-y divide-line">
+          {ready.map((t) => (
+            <li key={t.id} className="space-y-2 py-3 text-sm">
+              <div>
+                <p className="font-medium">{t.title}</p>
+                <p className="text-xs text-muted">{t.chapterTitle}</p>
+              </div>
+              {open.get(t.id) ? (
+                <Link
+                  href={`${base}/assess/${open.get(t.id)}`}
+                  className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-indigo-800"
+                >
+                  Continue assessment
+                </Link>
+              ) : (
+                <StartAssessmentButton studentId={studentId} topicId={t.id} label="Start assessment" />
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    ) : null}
+    </>
   );
 }
