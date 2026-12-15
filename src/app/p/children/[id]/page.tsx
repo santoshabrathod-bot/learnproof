@@ -18,6 +18,9 @@ import { BadgeRow, SprintCard } from "@/components/sprint-card";
 import { getAvailableWorkouts, getAwards, getDigest, getRecommendedWorkouts, getSprint } from "@/lib/workout";
 import { getAssessableTopics, getCogReadyTopics, getCogResults, getOpenAssessments, getOpenCog, getResults } from "@/lib/assessment";
 import { bandText } from "@/lib/report";
+import { getDashboardData } from "@/lib/dashboard-data";
+import { buildInsight } from "@/lib/insight";
+import { DCard, ParentSummary } from "@/components/dashboard/cards";
 
 export const metadata: Metadata = { title: "Child overview" };
 
@@ -51,7 +54,8 @@ export default async function ChildPage({
   ]);
   const siblings = await getSiblingTopics(topics.map((t) => t.topic_id));
   const checkIds = [...topics.map((t) => t.topic_id), ...siblings.map((t) => t.id)];
-  const [assessable, open, results, cogReady, cogOpen, cogResults, workouts, recommended, sprint, awards, digest] = await Promise.all([
+  const [dash, assessable, open, results, cogReady, cogOpen, cogResults, workouts, recommended, sprint, awards, digest] = await Promise.all([
+    getDashboardData(id),
     getAssessableTopics(checkIds),
     getOpenAssessments(id),
     getResults(id),
@@ -64,6 +68,15 @@ export default async function ChildPage({
     getAwards(id),
     getDigest(id),
   ]);
+  const first = recommended[0];
+  const insight = buildInsight({
+    parameters: dash.latest?.parameters ?? [],
+    comparison: dash.comparison,
+    next: first ? { workout: first.template_name, minutes: first.minutes || 2, parameter: first.parameter as never } : null,
+    sprint: sprint && !sprint.ended ? { day: sprint.day_no, days: sprint.days, activities: sprint.items.length, minutes: sprint.minutes_today } : null,
+    audience: "parent",
+    name: student.full_name.split(" ")[0],
+  });
   const active = (enrollments ?? []).filter((e) => e.status === "active");
   return (
     <>
@@ -71,6 +84,9 @@ export default async function ChildPage({
         title={student.full_name}
         subtitle={`Class ${student.class_level} · CBSE`}
       />
+      <DCard title={`How ${student.full_name.split(" ")[0]} is doing`} sub="Thinking skills, in plain words." className="mb-4">
+        <ParentSummary name={student.full_name} data={dash} insight={insight} />
+      </DCard>
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="Performance">
           {results.length === 0 ? (
