@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { loginSchema, signUpSchema } from "@/lib/validation";
+import { loginEmail } from "@/lib/child-login";
 import { ROLE_HOME, type Role } from "@/lib/roles";
 import type { ActionState } from "./types";
 
@@ -60,11 +61,14 @@ export async function signIn(
   });
   if (!parsed.success) return fieldErrors(parsed.error);
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { error } = await supabase.auth.signInWithPassword({
+    email: loginEmail(parsed.data.email),
+    password: parsed.data.password,
+  });
   if (error)
     return {
       error:
-        "Email or password is not correct, or the email is not confirmed yet.",
+        "Email or username, or password, is not correct. If you signed up with an email, check it is confirmed.",
     };
   redirect("/account/redirect");
 }

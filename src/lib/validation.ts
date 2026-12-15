@@ -16,7 +16,7 @@ export const signUpSchema = z
   });
 
 export const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email().max(254),
+  email: z.string().trim().toLowerCase().min(3, "Enter your email or username").max(254),
   password: z.string().min(1).max(128),
 });
 
@@ -70,3 +70,9 @@ export const topicSchema = z
   });
 
 export type SignUpInput = z.infer<typeof signUpSchema>;
+
+export const childLoginSchema = z.object({
+  studentId: z.string().uuid(),
+  username: z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9_.]{2,19}$/, "3 to 20 letters, numbers, dots or underscores, starting with a letter"),
+  password: z.string().min(8, "Use at least 8 characters").max(128),
+});

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Button, ButtonLink, Card } from "@/components/ui";
-import { ClaimCodeButton, ShareForm } from "@/components/forms";
+import { ChildLoginForm, ClaimCodeButton, ShareForm } from "@/components/forms";
 import { endEnrollment } from "@/app/actions/family";
 import {
   getPolicyVersion,
@@ -160,10 +160,14 @@ export default async function ChildPage({
         {!student.profile_id ? (
           <Card title="Give your child a login">
             <p className="mb-3 text-sm text-muted">
-              Your child signs up as a student, then enters this code to take
-              over this record.
+              No email needed. Choose a username and password for your child.
             </p>
-            <ClaimCodeButton studentId={student.id} />
+            <ChildLoginForm studentId={student.id} />
+            <details className="mt-4 text-sm">
+              <summary className="cursor-pointer text-muted">My child already has an email and will sign up themselves</summary>
+              <p className="my-2 text-muted">Your child signs up as a student, then enters this code to take over this record.</p>
+              <ClaimCodeButton studentId={student.id} />
+            </details>
           </Card>
         ) : null}
         <Card title="Tuition centre sharing">
