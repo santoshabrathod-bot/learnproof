@@ -62,7 +62,9 @@ select public.content_create('sniper_mode', :'topic', null, 'foundation', 'Milk,
   '{"parameter":"P5","prompt":"Sample","expected_answer":"1/2 cup"}', '{"steps":[{"id":"a","marks":3}]}') as c3 \gset
 select public.content_submit(:'c3');
 select t.fails(format($$select public.content_decide(%L, 1, 'approve')$$, :'c3'), 'a duplicate cannot be approved');
+reset role;
 select t.ok(not (public.content_check(:'c3', 1)->>'not_duplicate')::boolean, 'duplicate flagged');
+set role authenticated;
 select public.content_decide(:'c3', 1, 'reject', 'Duplicate of an approved item');
 select t.ok((select status = 'rejected' from content_items where id = :'c3'), 'rejected with a reason');
 
