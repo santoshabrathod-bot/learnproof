@@ -77,7 +77,7 @@ test("Test 2: student claims the record and registers Class 7 Fractions learned 
   await page.getByRole("button", { name: "Link my account" }).click();
   await expect(page.getByText(/Linked\./)).toBeVisible();
   await page.goto("/s/topics/new");
-  await expect(page.getByLabel("Class", { exact: true })).toHaveValue("Class 7");
+  await expect(page.getByLabel("Class", { exact: true })).toHaveValue("7");
   await page.getByLabel("Subject").selectOption({ label: "Mathematics" });
   await page.getByLabel("Search chapters and topics").fill("fractions");
   await page

@@ -613,6 +613,7 @@ export function TopicForm({
   const [query, setQuery] = useState("");
   const [chapterId, setChapterId] = useState("");
   const [custom, setCustom] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
 
   const subjects = useMemo(() => {
     const map = new Map<string, string>();
@@ -688,14 +689,24 @@ export function TopicForm({
         <Field
           label="Class"
           name="class"
-          hint="Topics are for the class your child is registered in."
         >
-          <input
+          <select
             id="class"
-            value={`Class ${level}`}
-            disabled
-            className={`${inputClass} bg-slate-100`}
-          />
+            value={level}
+            onChange={(e) => {
+              setLevel(Number(e.target.value));
+              setSubject("");
+              setChapterId("");
+              setConfirmed(false);
+            }}
+            className={inputClass}
+          >
+            {[5, 6, 7, 8, 9, 10, 11, 12].map((c) => (
+              <option key={c} value={c}>
+                Class {c}
+              </option>
+            ))}
+          </select>
         </Field>
         <Field label="Subject" name="subject">
           <select
@@ -721,6 +732,21 @@ export function TopicForm({
           Chapter lists for Class {level} are not loaded yet. Classes 5 to 8 are
           available now.
         </Notice>
+      ) : null}
+      {student && level !== student.classLevel ? (
+        <label className="flex min-h-11 items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
+          <input
+            type="checkbox"
+            checked={confirmed}
+            onChange={(e) => setConfirmed(e.target.checked)}
+            className="mt-1 accent-indigo-700"
+          />
+          <span>
+            {student.name} is registered in Class {student.classLevel}. I
+            confirm, as parent or guardian, that this topic is from Class{" "}
+            {level}.
+          </span>
+        </label>
       ) : null}
       <Field label="Search chapters and topics" name="search">
         <input
@@ -859,7 +885,7 @@ export function TopicForm({
           Choose a chapter, then a topic, to continue.
         </p>
       ) : null}
-      <Button type="submit" disabled={pending || !chapter}>
+      <Button type="submit" disabled={pending || !chapter || (!!student && level !== student.classLevel && !confirmed)}>
         {pending ? "Saving…" : "Register topic"}
       </Button>
     </form>
