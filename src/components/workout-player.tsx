@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { answerStep, finishWorkout, openHint } from "@/app/actions/workout";
 import { Button, Card, Notice, inputClass } from "@/components/ui";
 import type { StepResult, WorkoutStep, WorkoutView } from "@/lib/workout-types";
@@ -36,6 +36,7 @@ export function WorkoutPlayer({ initial, base }: { initial: WorkoutView; base: s
   const [picked, setPicked] = useState<number[]>([]);
   const [unit, setUnit] = useState("");
   const [text, setText] = useState("");
+  const [order, setOrder] = useState<string[]>([]);
   const [result, setResult] = useState<(StepResult & { step: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -48,6 +49,15 @@ export function WorkoutPlayer({ initial, base }: { initial: WorkoutView; base: s
     setPicked([]);
     setUnit("");
     setText("");
+    setOrder([]);
+  }
+  const tiles = step?.type === "order" && step.options ? (order.length === step.options.length ? order : step.options.map((o) => o.id)) : [];
+  function move(i: number, d: number) {
+    const next = [...tiles];
+    const j = i + d;
+    if (j < 0 || j >= next.length) return;
+    [next[i], next[j]] = [next[j], next[i]];
+    setOrder(next);
   }
   function toggle(i: number) {
     if (step?.type === "span") setPicked([i]);
@@ -56,7 +66,7 @@ export function WorkoutPlayer({ initial, base }: { initial: WorkoutView; base: s
   function submit() {
     if (!step) return;
     const answer =
-      step.type === "index_set" ? { idx: picked, unit } : step.type === "span" ? { idx: picked[0] } : { v: text };
+      step.type === "index_set" ? { idx: picked, unit } : step.type === "span" ? { idx: picked[0] } : step.type === "order" ? { order: tiles } : { v: text };
     setError(null);
     start(async () => {
       const r = await answerStep({ attemptId: view.attempt, stepId: step.id, answer });
@@ -108,7 +118,7 @@ export function WorkoutPlayer({ initial, base }: { initial: WorkoutView; base: s
       ? picked.length > 0 && unit !== ""
       : step.type === "span"
         ? picked.length === 1
-        : step.type === "mcq" || text.trim() !== ""
+        : step.type === "order" || text.trim() !== ""
     : false;
 
   return (
@@ -159,6 +169,32 @@ export function WorkoutPlayer({ initial, base }: { initial: WorkoutView; base: s
                           ))}
                         </fieldset>
                       ) : null}
+                      {s.type === "order" && s.options ? (
+                        <ol className="space-y-2">
+                          {tiles.map((id, i) => (
+                            <li key={id} className="flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2">
+                              <span className="w-6 text-sm font-semibold text-muted">{i + 1}</span>
+                              <span className="flex-1 text-base">{s.options?.find((o) => o.id === id)?.text}</span>
+                              <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="min-h-11 min-w-11 rounded-lg border border-line disabled:opacity-40">↑</button>
+                              <button type="button" aria-label="Move down" disabled={i === tiles.length - 1} onClick={() => move(i, 1)} className="min-h-11 min-w-11 rounded-lg border border-line disabled:opacity-40">↓</button>
+                            </li>
+                          ))}
+                        </ol>
+                      ) : null}
+                      {s.type === "recall" ? (
+                        <>
+                          {view.template === "brain_dump" ? <DumpTimer key={s.id} /> : null}
+                          <textarea
+                            value={text}
+                            maxLength={400}
+                            rows={4}
+                            aria-label="Everything you remember, separated by commas"
+                            placeholder="term, term, fact, …"
+                            onChange={(e) => setText(e.target.value)}
+                            className={inputClass}
+                          />
+                        </>
+                      ) : null}
                       {s.type === "fraction" || s.type === "text" ? (
                         <input
                           type="text"
@@ -177,6 +213,9 @@ export function WorkoutPlayer({ initial, base }: { initial: WorkoutView; base: s
                             <li key={i}>Hint {i + 1}: {h}</li>
                           ))}
                         </ul>
+                      ) : null}
+                      {result && result.step === s.id && !result.correct && result.detail?.missed_terms?.length ? (
+                        <Notice tone="info">Terms that did not come back: {result.detail.missed_terms.join(", ")}.</Notice>
                       ) : null}
                       {result && result.step === s.id && !result.correct ? (
                         <Notice tone="info">{result.feedback ?? "Not quite. Try again."}</Notice>
@@ -216,5 +255,19 @@ function Stat({ label, value }: { label: string; value: string }) {
       <p className="text-xs text-muted">{label}</p>
       <p className="text-xl font-semibold text-foreground">{value}</p>
     </div>
+  );
+}
+
+// A visible 60-second countdown. It guides the student; it is not enforced on the server.
+function DumpTimer() {
+  const [left, setLeft] = useState(60);
+  useEffect(() => {
+    const t = setInterval(() => setLeft((n) => Math.max(0, n - 1)), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <p className={`text-sm font-semibold ${left === 0 ? "text-red-700" : "text-violet-700"}`} role="timer" aria-live="off">
+      {left === 0 ? "Time is up. Add anything last, then check." : `${left} seconds left`}
+    </p>
   );
 }

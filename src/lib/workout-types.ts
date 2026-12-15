@@ -14,7 +14,7 @@ export type WorkoutAvailable = {
 export type WorkoutStep = {
   id: string;
   text: string;
-  type: "mcq" | "fraction" | "text" | "index_set" | "span";
+  type: "mcq" | "fraction" | "text" | "index_set" | "span" | "order" | "recall";
   state: "locked" | "open" | "done";
   options: { id: string; text: string }[] | null;
   units: string[] | null;
@@ -46,4 +46,9 @@ export type WorkoutView = {
   summary: WorkoutSummary | null;
 };
 
-export type StepResult = { correct: boolean; feedback: string | null; reveal: string | null };
+export type StepResult = {
+  correct: boolean;
+  feedback: string | null;
+  reveal: string | null;
+  detail?: { missed_terms?: string[]; matched?: number; total?: number; in_place?: number };
+};

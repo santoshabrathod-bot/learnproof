@@ -37,7 +37,8 @@ const answerSchema = z.object({
   attemptId: z.string().uuid(),
   stepId: z.string().min(1).max(40),
   answer: z.object({
-    v: z.string().max(40).optional(),
+    v: z.string().max(400).optional(),
+    order: z.array(z.string().max(20)).max(20).optional(),
     idx: z.union([z.number().int().min(0).max(200), z.array(z.number().int().min(0).max(200)).max(60)]).optional(),
     unit: z.string().max(30).optional(),
   }),
