@@ -14,14 +14,14 @@ export function DCard({ id, title, sub, children, className = "" }: { id?: strin
   );
 }
 
-export function Header({ name, classLevel, streak }: { name: string; classLevel: number; streak: number }) {
+export function Header({ name, classLevel, streak, parent = false }: { name: string; classLevel: number; streak: number; parent?: boolean }) {
   return (
     <header className="mb-5 flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-gradient-to-r from-[#e9e4ff] via-[#f5f2ff] to-[#e6ecff] p-5">
       <div aria-hidden="true" className="grid h-16 w-16 shrink-0 place-items-center rounded-full border-4 border-white bg-gradient-to-br from-violet-700 to-indigo-600 text-2xl font-extrabold text-white shadow">{name.charAt(0).toUpperCase()}</div>
       <div className="min-w-48 flex-1">
-        <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">Hi {name.split(" ")[0]}!</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">{parent ? name : `Hi ${name.split(" ")[0]}!`}</h1>
         <p className="text-sm text-muted">Class {classLevel} · CBSE</p>
-        <p className="text-sm text-muted">Build stronger thinking skills, one workout at a time.</p>
+        <p className="text-sm text-muted">{parent ? "Parent view" : "Build stronger thinking skills, one workout at a time."}</p>
       </div>
       {streak > 0 ? (
         <div className="rounded-2xl border border-line bg-white px-4 py-2 text-sm">
