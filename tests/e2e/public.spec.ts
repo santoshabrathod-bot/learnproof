@@ -66,6 +66,7 @@ for (const path of [
   "/admin/cognitive-sample",
   "/admin/framework",
   "/p/cognitive/sample",
+  "/p/prototype",
   "/s/followups/00000000-0000-4000-8000-000000000000",
   "/p/followups/00000000-0000-4000-8000-000000000000",
   "/s/cogassess/00000000-0000-4000-8000-000000000000",
