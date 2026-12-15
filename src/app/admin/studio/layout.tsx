@@ -8,6 +8,7 @@ const NAV = [
   { href: "/admin/studio/review", label: "Academic Review" },
   { href: "/admin/studio/library", label: "Approved Content Library" },
   { href: "/admin/studio/analytics", label: "Content Analytics" },
+  { href: "/admin/studio/settings", label: "Pilot settings" },
 ];
 
 export default function StudioLayout({ children }: { children: React.ReactNode }) {
