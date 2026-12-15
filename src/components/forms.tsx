@@ -147,7 +147,7 @@ export function SignUpForm({ initialRole }: { initialRole: string }) {
           ) : null}
         </div>
       ) : null}
-      {role === "student" ? (
+      {role === "student" && ownEmail ? (
         <p className="text-sm text-muted">
           Students need a parent or guardian to link the account and give
           consent before topics can be registered.
