@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BAND_LABEL, BAND_STYLE, type BandCode } from "@/lib/cognitive";
-import { bandOf, type Insight } from "@/lib/insight";
+import { SKILL_NAME, bandOf, type Insight } from "@/lib/insight";
 import type { DashboardData } from "@/lib/dashboard-data";
 
 export function DCard({ id, title, sub, children, className = "" }: { id?: string; title: string; sub?: string; children: ReactNode; className?: string }) {
@@ -157,5 +157,41 @@ export function WorkoutHero({ items, minutes, sprintLine, startHref, hasResult }
         </>
       )}
     </section>
+  );
+}
+
+// Plain-language summary for parents. Same data and rules as the student page, third-person wording.
+export function ParentSummary({ name, data, insight }: { name: string; data: DashboardData; insight: Insight | null }) {
+  const first = name.split(" ")[0];
+  const comp = data.latest?.indices.competency;
+  const v = comp && comp.status === "available" && comp.value !== null ? Math.round(comp.value) : null;
+  if (!data.latest) {
+    return <p className="rounded-xl border-2 border-dashed border-indigo-200 p-4 text-sm text-muted">There is not enough evidence yet to show a score. {first} needs to finish a first cognitive check from a registered topic.</p>;
+  }
+  return (
+    <div className="space-y-4">
+      {v !== null ? (
+        <p className="text-base">
+          <span className={`mr-2 rounded-full border px-3 py-0.5 text-xs font-semibold ${BAND_STYLE[bandOf(v)].chip}`}>{BAND_LABEL[bandOf(v)]}</span>
+          Overall thinking skills score <b>{v}</b> out of 100 (CBSE Competency Index).
+          {data.comparison?.comparable ? " It was compared with an earlier check that used different but equivalent questions." : " There is no earlier equivalent check to compare with yet."}
+        </p>
+      ) : (
+        <p className="text-sm text-muted">An overall score needs evidence on all the reasoning and application skills. It is not shown until there is enough.</p>
+      )}
+      <table className="w-full text-sm">
+        <thead><tr className="text-left text-xs text-muted"><th className="py-1">Skill</th><th>Score</th><th>Stage</th></tr></thead>
+        <tbody>
+          {data.skills.map((s) => (
+            <tr key={s.code} className="border-t border-line">
+              <td className="py-1.5 capitalize">{SKILL_NAME[s.code].parent}</td>
+              <td>{s.score ?? "–"}</td>
+              <td>{s.band ? <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${BAND_STYLE[s.band].chip}`}>{BAND_LABEL[s.band]}</span> : <span className="text-xs text-muted">Not enough evidence</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <InsightCard insight={insight} />
+    </div>
   );
 }
