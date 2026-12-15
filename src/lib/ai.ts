@@ -61,3 +61,47 @@ export async function writeFeedback(wrong: ReviewItem[]): Promise<FeedbackItem[]
 }
 
 export { FEEDBACK_PROMPT_VERSION };
+
+// ---------- Content Studio: draft workout content ----------
+// The model writes a draft only. It never marks, scores or decides what a student sees.
+// Nothing about any student is sent: only the curriculum topic and the format.
+const SHAPES: Record<string, string> = {
+  sniper_mode:
+    'play: {"parts":[{"t":"text"},{"t":"a number or phrase","pick":true},...],"units":["cups","litres","eggs"]}. Mark the numbers that are NOT needed (noise) as pick:true. steps: first {"id":"read","text":"Tap the parts that do not help, then pick the unit of the answer.","marks":2,"retry":true,"answer":{"type":"index_set","correct":[indexes of the noise parts],"unit":"<one of play.units>","feedback":{"right":"..","wrong":".."}}}, then {"id":"solve","marks":2,"requires":"read","answer":{"type":"fraction","correct":"a/b","feedback":{"right":"..","wrong":"..","reveal":".."}}}.',
+  mythbuster:
+    'play: {"parts":[{"t":"..."},{"t":"the faulty phrase","pick":true},{"t":"..."}]} (a pupil\'s wrong claim split into parts, only the claim phrases are pick:true). steps: "phrase" {"type":"span","correct":<index of faulty part>}, "reason" {"type":"mcq","options":[{"id":"a","text":".."},...3 options],"correct":"a"} requires phrase, and "patch" {"type":"fraction","correct":"a/b"} requires reason. Every step has retry:true except patch.',
+  domino_chain:
+    'play: {"problem":"..."}. steps: "chain" {"type":"order","options":[4 to 6 tiles {"id":"t1","text":".."} listed in a SHUFFLED order],"correct":[ids in the right order],"feedback":{..}} marks 3 retry true, then "why" {"type":"mcq","options":[..],"correct":"a"} marks 1 requires chain retry true.',
+  mission_simulator:
+    'play: {"problem":"a short real-world scenario"}. steps: "plan" mcq with 3 options each {"id":"a","credit":0 or 1,"text":"..","feedback":"the visible consequence of choosing it"} (exactly one credit 1), marks 2; "calc" {"type":"fraction"} with show_if {"step":"plan","chose":"<id of the credit 1 option>"} marks 2; "sense" mcq (options with credit and feedback) with show_if {"step":"plan","chose":[ids of the other options]} retry true marks 1; "calc2" fraction with the same show_if, requires sense, marks 1.',
+  brain_dump:
+    'play: {"problem":"You have 60 seconds ... type every word or fact you remember about <topic>. Separate them with commas."}. steps: one step {"id":"dump","text":"Type what you remember. Use commas between items.","marks":4,"answer":{"type":"recall","pass":0.6,"groups":[["term","synonym"],... 6 groups, each term at least 3 letters],"feedback":{..}}}.',
+  unscaffold_ladder:
+    'play: {"problem":"a multi-step word problem"}. steps: "final" {"type":"fraction","correct":"a/b"} marks 3 (tried alone), then 3 guided steps a, b, c, each fraction, show_if {"step":"final","correct":false}, b requires a, c requires b, marks 1, 0.5, 0.5. hint_ladder: [{"step":"final","levels":[2 hints]},{"step":"a","levels":[..]},...]. Hints must never state an answer.',
+};
+
+export type DraftRequest = { template: string; classLevel: number; subject: string; chapter: string; topic: string; difficulty: string };
+
+export async function writeContentDraft(r: DraftRequest): Promise<{ text: string; model: string }> {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) throw new Error("not configured");
+  const shape = SHAPES[r.template];
+  if (!shape) throw new Error("unknown template");
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({
+      model: AI_MODEL,
+      max_tokens: 3000,
+      system:
+        "You write one short practice item for a CBSE school student, for teachers to review. Use only the topic given. Every number and every answer must be correct and checkable by hand. Keep language simple and kind; never mention scores or grades. Reply with a single JSON object and nothing else, with these keys: title, expected_answer, play, steps, hint_ladder. Every step needs id (lowercase letters, digits or underscore), text, marks, answer. Answer feedback is {\"right\":\"..\",\"wrong\":\"..\",\"reveal\":\"..\"} unless the options carry their own feedback. Format rules: " + shape,
+      messages: [{ role: "user", content: JSON.stringify({ class: r.classLevel, subject: r.subject, chapter: r.chapter, topic: r.topic, difficulty: r.difficulty, format: r.template }) }],
+    }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) throw new Error(`model request failed (${res.status})`);
+  const body = (await res.json()) as { content?: { type: string; text?: string }[] };
+  const text = body.content?.find((c) => c.type === "text")?.text ?? "";
+  if (!text) throw new Error("empty model reply");
+  return { text, model: AI_MODEL };
+}

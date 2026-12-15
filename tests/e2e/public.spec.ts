@@ -65,11 +65,21 @@ for (const path of [
   "/c/cognitive/00000000-0000-4000-8000-000000000000",
   "/admin/cognitive-sample",
   "/admin/framework",
+  "/admin/studio/analytics",
+  "/admin/studio/library",
+  "/admin/studio/review",
+  "/admin/studio/generate",
+  "/admin/studio/templates",
+  "/admin/studio/curriculum",
+  "/admin/studio",
   "/p/cognitive/sample",
+  "/p/prototype",
   "/s/followups/00000000-0000-4000-8000-000000000000",
   "/p/followups/00000000-0000-4000-8000-000000000000",
   "/s/cogassess/00000000-0000-4000-8000-000000000000",
   "/p/cogassess/00000000-0000-4000-8000-000000000000",
+  "/s/workout/00000000-0000-4000-8000-000000000000",
+  "/p/workout/00000000-0000-4000-8000-000000000000",
 ]) {
   test(`signed-out visitors cannot open ${path}`, async ({ page }) => {
     await page.goto(path);

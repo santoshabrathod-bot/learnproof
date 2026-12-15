@@ -64,7 +64,7 @@ export function TopicList({
                 Continue cognitive check
               </Link>
             ) : canStart && cogReady.has(t.topic_id) ? (
-              <StartCognitiveButton studentId={studentId} topicId={t.topic_id} label="Start cognitive check (pilot)" />
+              <StartCognitiveButton studentId={studentId} topicId={t.topic_id} label={cogResults.some((c) => c.topic_id === t.topic_id) ? "Check progress with a new form (pilot)" : "Start cognitive check (pilot)"} />
             ) : null}
             {!canStart ? null : openId ? (
               <Link

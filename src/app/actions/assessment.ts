@@ -158,6 +158,8 @@ export async function finishCognitive(_: ActionState, formData: FormData): Promi
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("cog_finish", { p_assessment: parsed.data.assessmentId });
   if (error || !data) return { error: friendly(error?.message ?? "") };
+  // A repeat check is compared with the previous one. The comparison decides whether the two are comparable.
+  await supabase.rpc("cog_compare_latest", { p_result: data as string });
   revalidatePath("/s");
   revalidatePath("/p");
   redirect(`${basePath(profile.role)}/cognitive/${data}`);
