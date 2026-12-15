@@ -44,6 +44,9 @@ export function SprintCard({ studentId, sprint }: { studentId: string; sprint: S
         {sprint.streak > 1 ? ` · ${sprint.streak}-day streak` : ""}
         {!sprint.ended ? ` · about ${sprint.minutes_today} minutes today` : ""}
       </p>
+      {sprint.ended ? (
+        <Notice tone="info">Sprint over. To see what changed, take the next cognitive check from your topic list. It uses a new form with different questions.</Notice>
+      ) : null}
       {!sprint.ended && sprint.items.length > 0 ? (
         <>
           {doneToday ? <Notice tone="info">Today&apos;s sprint is done. Come back tomorrow.</Notice> : null}
@@ -69,5 +72,22 @@ export function SprintCard({ studentId, sprint }: { studentId: string; sprint: S
       {closeState.error ? <Notice tone="error">{closeState.error}</Notice> : null}
       <p className="text-xs text-muted">Sprint practice does not change your measured profile. Only a reassessment does.</p>
     </div>
+  );
+}
+
+export function BadgeRow({ awards }: { awards: { code: string; name: string; description: string; earned: boolean }[] }) {
+  return (
+    <>
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {awards.map((a) => (
+          <li key={a.code} className={`rounded-lg border p-3 text-sm ${a.earned ? "border-teal-300 bg-teal-50" : "border-line bg-slate-50 text-muted"}`}>
+            <p className="font-semibold">{a.earned ? "★ " : ""}{a.name}</p>
+            <p className="text-xs">{a.description}</p>
+            <p className="mt-1 text-xs font-medium">{a.earned ? "Earned" : "Not yet"}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-muted">Practice badges reward finishing practice. They are not a measure of ability and do not change your profile.</p>
+    </>
   );
 }

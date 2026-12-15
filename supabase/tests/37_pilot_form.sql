@@ -1,6 +1,6 @@
 -- Cognitive framework Phase 8: the draft Class 7 pilot form.
 \set ON_ERROR_STOP 1
-select id as bp from public.assessment_blueprints where name like 'Class 7 Maths: multiplying fractions%' \gset
+select id as bp from public.assessment_blueprints where name like 'Class 7 Maths: multiplying fractions%Form A%' \gset
 
 select t.ok((select total_marks = 25 and status = 'draft' from public.assessment_blueprints where id = :'bp'), 'blueprint of 25 marks, still a draft');
 select t.ok((select count(*) = 10 from public.assessment_question_mappings where blueprint_id = :'bp'), 'ten questions mapped');

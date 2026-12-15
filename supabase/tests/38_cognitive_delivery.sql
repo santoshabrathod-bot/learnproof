@@ -20,7 +20,7 @@ select t.ok(public.cog_mark_step('{"marks":1,"answer":{"type":"text","accepted":
 create temp table ans as
   select m.question_id, m.position,
          jsonb_object_agg(s->>'id', coalesce(s->'answer'->>'correct', s->'answer'->'accepted'->>0)) as answers
-  from public.assessment_question_mappings m
+  from public.assessment_question_mappings m join public.assessment_blueprints bp on bp.id = m.blueprint_id and bp.name like '%Form A%'
   join public.scoring_rubrics sr on sr.question_id = m.question_id, jsonb_array_elements(sr.steps) s
   group by m.question_id, m.position;
 grant select on ans to authenticated;

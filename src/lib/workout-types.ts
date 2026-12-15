@@ -68,3 +68,5 @@ export type SprintOverview = {
   strip: { day_no: number; date: string; planned: number; done: number; state: "done" | "today" | "upcoming" | "missed" }[];
   streak: number;
 };
+
+export type Award = { code: string; name: string; description: string; earned: boolean; earned_at: string | null };
