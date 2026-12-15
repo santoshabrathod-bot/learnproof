@@ -6,6 +6,7 @@ import { signIn, signUp } from "@/app/actions/auth";
 import {
   addChild,
   claimStudentRecord,
+  createChildLogin,
   createClaimCode,
   createOwnStudentRecord,
   createParentLinkCode,
@@ -150,12 +151,13 @@ export function LoginForm() {
   const [state, action, pending] = useActionState(signIn, initialState);
   return (
     <form action={action} className="space-y-4" noValidate>
-      <Field label="Email" name="email" error={err(state, "email")}>
+      <Field label="Email or username" name="email" error={err(state, "email")}>
         <input
           id="email"
           name="email"
-          type="email"
-          autoComplete="email"
+          type="text"
+          autoComplete="username"
+          autoCapitalize="none"
           required
           className={inputClass}
         />
@@ -360,6 +362,25 @@ export function GenerateCode({
         <Result state={state} />
         <CodeBox code={state.code} />
       </div>
+    </form>
+  );
+}
+
+export function ChildLoginForm({ studentId }: { studentId: string }) {
+  const [state, action, pending] = useActionState(createChildLogin, initialState);
+  if (state.ok) return <Notice tone="success">{state.message}</Notice>;
+  return (
+    <form action={action} className="space-y-3" noValidate>
+      <input type="hidden" name="studentId" value={studentId} />
+      <Field label="Username for your child" name="username" error={err(state, "username")}>
+        <input id="username" name="username" autoCapitalize="none" autoComplete="off" required className={inputClass} />
+      </Field>
+      <Field label="Password (at least 8 characters)" name="password" error={err(state, "password")}>
+        <input id="childPassword" name="password" type="text" autoComplete="off" required className={inputClass} />
+      </Field>
+      <p className="text-xs text-muted">Your child signs in on the normal sign-in page with this username and password. Pick something easy to remember and write it down.</p>
+      <Result state={state} />
+      <Button type="submit" disabled={pending}>{pending ? "Creating…" : "Create login for my child"}</Button>
     </form>
   );
 }

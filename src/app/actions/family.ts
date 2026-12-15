@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { addChildSchema, codeSchema } from "@/lib/validation";
+import { addChildSchema, childLoginSchema, codeSchema } from "@/lib/validation";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { childEmail } from "@/lib/child-login";
 import type { ActionState } from "./types";
 
 function rpcMessage(message: string) {
@@ -16,6 +18,9 @@ function rpcMessage(message: string) {
     "this action needs",
     "set up your student profile",
     "not a member",
+    "username",
+    "login not found",
+    "already linked",
   ];
   return known.some((k) => message.includes(k))
     ? message
@@ -193,4 +198,58 @@ export async function endEnrollment(formData: FormData) {
   });
   revalidatePath("/p");
   revalidatePath("/c");
+}
+
+// A parent creates a username login for a child who has no email. The parent is checked by the database
+// first; only then does the server use its service key, to create an already-confirmed account (no email is sent).
+export async function createChildLogin(
+  _: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const parsed = childLoginSchema.safeParse({
+    studentId: formData.get("studentId"),
+    username: formData.get("username"),
+    password: formData.get("password"),
+  });
+  if (!parsed.success) {
+    const fe: Record<string, string> = {};
+    for (const i of parsed.error.issues) fe[String(i.path[0])] ??= i.message;
+    return { error: "Please fix the highlighted fields.", fieldErrors: fe };
+  }
+  const { studentId, username, password } = parsed.data;
+  const supabase = await createClient();
+  const { data: name, error: checkError } = await supabase.rpc("child_login_precheck", {
+    p_student: studentId,
+    p_username: username,
+  });
+  if (checkError) return { error: rpcMessage(checkError.message) };
+  const admin = createAdminClient();
+  if (!admin) {
+    return { error: "Child logins are not switched on for this site yet. The site owner needs to add the service key." };
+  }
+  const { data: child } = await supabase.from("students").select("full_name").eq("id", studentId).single<{ full_name: string }>();
+  const { data: parent } = await supabase.auth.getUser();
+  const { data: created, error: createError } = await admin.auth.admin.createUser({
+    email: childEmail(String(name)),
+    password,
+    email_confirm: true,
+    user_metadata: { role: "student", full_name: child?.full_name ?? "Student" },
+  });
+  if (createError || !created.user) return { error: "Could not create the login. Please try again." };
+  const { error: markError } = await admin
+    .from("profiles")
+    .update({ username: String(name), created_by_parent: parent.user?.id })
+    .eq("id", created.user.id);
+  const { error: attachError } = markError
+    ? { error: markError }
+    : await supabase.rpc("attach_child_login", { p_student: studentId, p_profile: created.user.id });
+  if (attachError) {
+    await admin.auth.admin.deleteUser(created.user.id);
+    return { error: rpcMessage(attachError.message) };
+  }
+  revalidatePath(`/p/children/${studentId}`);
+  return {
+    ok: true,
+    message: `Done. ${child?.full_name ?? "Your child"} can sign in with the username "${name}" and the password you chose. Write them down: there is no email to reset them.`,
+  };
 }
