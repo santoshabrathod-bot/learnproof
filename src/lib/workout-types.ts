@@ -70,3 +70,38 @@ export type SprintOverview = {
 };
 
 export type Award = { code: string; name: string; description: string; earned: boolean; earned_at: string | null };
+
+export type Digest = {
+  days: number;
+  workouts: number;
+  minutes: number;
+  active_days: number;
+  avg_independent_percent: number | null;
+  hints_used: number;
+  last_practice: string | null;
+  by_parameter: { parameter: string; name: string; workouts: number }[];
+  sprint: { status: string; start_date: string; days: number } | null;
+  badges: number;
+};
+export type EducatorPracticeRow = {
+  student_id: string;
+  name: string;
+  class_level: number;
+  workouts: number;
+  last_practice: string | null;
+  avg_independent_percent: number | null;
+  hints_used: number;
+};
+export type ContentStat = {
+  content_id: string;
+  title: string;
+  template: string;
+  parameter: string;
+  status: string;
+  started: number;
+  completed: number;
+  avg_percent: number | null;
+  avg_independent_percent: number | null;
+  avg_hints: number | null;
+  steps: { step: string; answered: number; first_try_correct: number }[];
+};

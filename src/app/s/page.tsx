@@ -14,8 +14,9 @@ import {
 } from "@/components/forms";
 import { TopicList } from "@/components/topic-list";
 import { WorkoutList } from "@/components/workout-list";
+import { PracticeDigest } from "@/components/practice-digest";
 import { BadgeRow, SprintCard } from "@/components/sprint-card";
-import { getAvailableWorkouts, getAwards, getRecommendedWorkouts, getSprint } from "@/lib/workout";
+import { getAvailableWorkouts, getAwards, getDigest, getRecommendedWorkouts, getSprint } from "@/lib/workout";
 import { getAssessableTopics, getCogReadyTopics, getCogResults, getOpenAssessments, getOpenCog, getResults } from "@/lib/assessment";
 import { getRegisteredTopics, getVisibleStudents } from "@/lib/curriculum";
 import { bandText } from "@/lib/report";
@@ -47,7 +48,7 @@ export default async function StudentHome() {
     );
   }
   const topics = await getRegisteredTopics(student.id);
-  const [assessable, open, results, cogReady, cogOpen, cogResults, workouts, recommended, sprint, awards] = await Promise.all([
+  const [assessable, open, results, cogReady, cogOpen, cogResults, workouts, recommended, sprint, awards, digest] = await Promise.all([
     getAssessableTopics(topics.map((t) => t.topic_id)),
     getOpenAssessments(student.id),
     getResults(student.id),
@@ -58,6 +59,7 @@ export default async function StudentHome() {
     getRecommendedWorkouts(student.id),
     getSprint(student.id),
     getAwards(student.id),
+    getDigest(student.id),
   ]);
   return (
     <>
@@ -125,6 +127,9 @@ export default async function StudentHome() {
               cogResults={cogResults}
             />
           )}
+        </Card>
+        <Card title="This week's practice">
+          <PracticeDigest digest={digest} />
         </Card>
         <Card title="7-day sprint">
           <SprintCard studentId={student.id} sprint={sprint} />

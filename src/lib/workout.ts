@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { Award, SprintOverview, WorkoutAvailable, WorkoutRecommendation, WorkoutView } from "@/lib/workout-types";
+import type { Award, ContentStat, Digest, EducatorPracticeRow, SprintOverview, WorkoutAvailable, WorkoutRecommendation, WorkoutView } from "@/lib/workout-types";
 
 export async function getAvailableWorkouts(studentId: string): Promise<WorkoutAvailable[]> {
   const supabase = await createClient();
@@ -32,4 +32,22 @@ export async function getAwards(studentId: string): Promise<Award[]> {
   const supabase = await createClient();
   const { data } = await supabase.rpc("wk_awards", { p_student: studentId });
   return (data as Award[] | null) ?? [];
+}
+
+export async function getDigest(studentId: string): Promise<Digest | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("wk_digest", { p_student: studentId, p_days: 7 });
+  return (data as Digest | null) ?? null;
+}
+
+export async function getEducatorPractice(): Promise<EducatorPracticeRow[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("wk_educator_practice", { p_days: 14 });
+  return (data as EducatorPracticeRow[] | null) ?? [];
+}
+
+export async function getContentStats(): Promise<ContentStat[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("wk_content_analytics");
+  return (data as ContentStat[] | null) ?? [];
 }

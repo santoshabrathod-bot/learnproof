@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/auth";
 import { getResults } from "@/lib/assessment";
 import Link from "next/link";
+import { getEducatorPractice } from "@/lib/workout";
 
 export const metadata: Metadata = { title: "Centre" };
 
@@ -51,6 +52,7 @@ export default async function CentreHome() {
   const inst = membership.institutions;
   const isOwner = membership.role === "owner";
   const results = await getResults();
+  const practice = await getEducatorPractice();
   const [{ data: batches }, { data: team }, { data: enrolments }] =
     await Promise.all([
       supabase
@@ -126,6 +128,25 @@ export default async function CentreHome() {
               })}
             </ul>
           )}
+        </Card>
+        <Card title="Practice in the last 14 days">
+          {practice.length === 0 ? (
+            <p className="text-sm text-muted">Shown for students whose parents have shared results with your centre.</p>
+          ) : (
+            <ul className="divide-y divide-line text-sm">
+              {practice.map((r) => (
+                <li key={r.student_id} className="py-2">
+                  <p className="font-medium">{r.name} <span className="text-xs font-normal text-muted">Class {r.class_level}</span></p>
+                  <p className="text-xs text-muted">
+                    {r.workouts === 0
+                      ? "No practice finished"
+                      : `${r.workouts} workout${r.workouts === 1 ? "" : "s"} · worked without hints ${r.avg_independent_percent ?? "-"}% · hints ${r.hints_used}`}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-xs text-muted">Practice activity only, limited to the subjects each parent shared.</p>
         </Card>
         <Card title="Batches">
           {batches && batches.length > 0 ? (
