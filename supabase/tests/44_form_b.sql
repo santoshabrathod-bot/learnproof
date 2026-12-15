@@ -15,7 +15,7 @@ create temp table ans as
 grant select on ans to authenticated;
 
 -- The two forms measure the same things with different questions.
-select id as fa from assessment_blueprints where name like '%Form A%' \gset
+select id as fa from assessment_blueprints where name like 'Class 7 Maths%Form A%' \gset
 select id as fb from assessment_blueprints where name like '%Form B%' \gset
 select t.ok((select count(*) = 10 and sum(q.max_marks) = 25 from assessment_question_mappings m join questions q on q.id = m.question_id where m.blueprint_id = :'fb'), 'Form B has ten questions and 25 marks');
 select t.ok((select count(*) = 0 from assessment_question_mappings a join assessment_question_mappings b on a.question_id = b.question_id where a.blueprint_id = :'fa' and b.blueprint_id = :'fb'), 'the forms share no question');

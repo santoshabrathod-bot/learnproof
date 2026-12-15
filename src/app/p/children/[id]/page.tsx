@@ -55,7 +55,7 @@ export default async function ChildPage({
     getAssessableTopics(checkIds),
     getOpenAssessments(id),
     getResults(id),
-    getCogReadyTopics(topics.map((t) => t.topic_id)),
+    getCogReadyTopics(checkIds),
     getOpenCog(id),
     getCogResults(id),
     getAvailableWorkouts(id),

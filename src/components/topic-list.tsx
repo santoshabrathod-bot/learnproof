@@ -32,7 +32,7 @@ export function TopicList({
   cogResults: { id: string; topic_id: string }[];
   siblings?: SiblingTopic[];
 }) {
-  const ready = siblings.filter((t) => assessable.has(t.id) || open.has(t.id));
+  const ready = siblings.filter((t) => assessable.has(t.id) || open.has(t.id) || cogReady.has(t.id) || cogOpen.has(t.id));
   return (
     <>
     <ul className="divide-y divide-line">
@@ -100,6 +100,13 @@ export function TopicList({
                 <p className="font-medium">{t.title}</p>
                 <p className="text-xs text-muted">{t.chapterTitle}</p>
               </div>
+              {cogOpen.get(t.id) ? (
+                <Link href={`${base}/cogassess/${cogOpen.get(t.id)}`} className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 text-sm font-semibold text-ink hover:bg-slate-50">
+                  Continue cognitive check
+                </Link>
+              ) : cogReady.has(t.id) ? (
+                <StartCognitiveButton studentId={studentId} topicId={t.id} label="Start cognitive check (pilot)" />
+              ) : null}
               {open.get(t.id) ? (
                 <Link
                   href={`${base}/assess/${open.get(t.id)}`}
@@ -107,9 +114,9 @@ export function TopicList({
                 >
                   Continue assessment
                 </Link>
-              ) : (
+              ) : assessable.has(t.id) ? (
                 <StartAssessmentButton studentId={studentId} topicId={t.id} label="Start assessment" />
-              )}
+              ) : null}
             </li>
           ))}
         </ul>

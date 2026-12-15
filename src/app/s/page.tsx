@@ -54,7 +54,7 @@ export default async function StudentHome() {
     getAssessableTopics(checkIds),
     getOpenAssessments(student.id),
     getResults(student.id),
-    getCogReadyTopics(topics.map((t) => t.topic_id)),
+    getCogReadyTopics(checkIds),
     getOpenCog(student.id),
     getCogResults(student.id),
     getAvailableWorkouts(student.id),
