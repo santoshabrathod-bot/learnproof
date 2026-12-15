@@ -52,3 +52,5 @@ export type StepResult = {
   reveal: string | null;
   detail?: { missed_terms?: string[]; matched?: number; total?: number; in_place?: number };
 };
+
+export type WorkoutRecommendation = WorkoutAvailable & { reason: string };
