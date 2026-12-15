@@ -54,3 +54,17 @@ export type StepResult = {
 };
 
 export type WorkoutRecommendation = WorkoutAvailable & { reason: string };
+
+export type SprintItem = WorkoutRecommendation & { done: boolean };
+export type SprintOverview = {
+  sprint: string;
+  status: "active" | "completed" | "abandoned";
+  day_no: number;
+  days: number;
+  ended: boolean;
+  minutes_per_day: number;
+  minutes_today: number;
+  items: SprintItem[];
+  strip: { day_no: number; date: string; planned: number; done: number; state: "done" | "today" | "upcoming" | "missed" }[];
+  streak: number;
+};

@@ -12,7 +12,8 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { TopicList } from "@/components/topic-list";
 import { WorkoutList } from "@/components/workout-list";
-import { getAvailableWorkouts, getRecommendedWorkouts } from "@/lib/workout";
+import { SprintCard } from "@/components/sprint-card";
+import { getAvailableWorkouts, getRecommendedWorkouts, getSprint } from "@/lib/workout";
 import { getAssessableTopics, getCogReadyTopics, getCogResults, getOpenAssessments, getOpenCog, getResults } from "@/lib/assessment";
 import { bandText } from "@/lib/report";
 
@@ -46,7 +47,7 @@ export default async function ChildPage({
       .order("started_at", { ascending: false })
       .returns<Enrollment[]>(),
   ]);
-  const [assessable, open, results, cogReady, cogOpen, cogResults, workouts, recommended] = await Promise.all([
+  const [assessable, open, results, cogReady, cogOpen, cogResults, workouts, recommended, sprint] = await Promise.all([
     getAssessableTopics(topics.map((t) => t.topic_id)),
     getOpenAssessments(id),
     getResults(id),
@@ -55,6 +56,7 @@ export default async function ChildPage({
     getCogResults(id),
     getAvailableWorkouts(id),
     getRecommendedWorkouts(id),
+    getSprint(id),
   ]);
   const active = (enrollments ?? []).filter((e) => e.status === "active");
   return (
@@ -115,6 +117,9 @@ export default async function ChildPage({
               cogResults={cogResults}
             />
           )}
+        </Card>
+        <Card title="7-day sprint">
+          <SprintCard studentId={id} sprint={sprint} />
         </Card>
         <Card title="Practice workouts">
           <WorkoutList workouts={workouts} studentId={id} recommended={recommended} />

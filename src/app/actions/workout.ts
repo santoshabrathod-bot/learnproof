@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -17,6 +18,9 @@ const known: [string, string][] = [
   ["no hint here", "There is no hint for this step."],
   ["answer every step", "Answer every step before finishing."],
   ["is finished", "This workout is already finished."],
+  ["take a cognitive check first", "Take a cognitive check first, so the sprint can focus on what matters."],
+  ["sprint is not over yet", "The sprint is not over yet. You can stop it early instead."],
+  ["sprint is finished", "This sprint is already finished."],
 ];
 const friendly = (m: string) => known.find(([k]) => m.includes(k))?.[1] ?? "Something went wrong. Please try again.";
 
@@ -84,4 +88,26 @@ export async function finishWorkout(attemptId: string): Promise<Reply<{ summary:
   if (error) return { ok: false, error: friendly(error.message) };
   const v = await view(supabase, id.data);
   return v ? { ok: true, view: v, summary: data as WorkoutSummary } : { ok: false, error: "Something went wrong. Please reload." };
+}
+
+export async function startSprint(_: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = z.object({ studentId: z.string().uuid() }).safeParse({ studentId: formData.get("studentId") });
+  if (!parsed.success) return { error: "Something went wrong. Please try again." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("wk_sprint_start", { p_student: parsed.data.studentId });
+  if (error) return { error: friendly(error.message) };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function closeSprint(_: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = z
+    .object({ sprintId: z.string().uuid(), status: z.enum(["completed", "abandoned"]) })
+    .safeParse({ sprintId: formData.get("sprintId"), status: formData.get("status") });
+  if (!parsed.success) return { error: "Something went wrong. Please try again." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("wk_sprint_close", { p_sprint: parsed.data.sprintId, p_status: parsed.data.status });
+  if (error) return { error: friendly(error.message) };
+  revalidatePath("/", "layout");
+  return { ok: true };
 }

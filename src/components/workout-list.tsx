@@ -6,7 +6,7 @@ import { initialState } from "@/app/actions/types";
 import { Button, Notice } from "@/components/ui";
 import type { WorkoutAvailable, WorkoutRecommendation } from "@/lib/workout-types";
 
-function Row({ w, studentId }: { w: WorkoutAvailable & { reason?: string }; studentId: string }) {
+export function Row({ w, studentId }: { w: WorkoutAvailable & { reason?: string }; studentId: string }) {
   const [state, action, pending] = useActionState(startWorkout, initialState);
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-3">

@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { WorkoutAvailable, WorkoutRecommendation, WorkoutView } from "@/lib/workout-types";
+import type { SprintOverview, WorkoutAvailable, WorkoutRecommendation, WorkoutView } from "@/lib/workout-types";
 
 export async function getAvailableWorkouts(studentId: string): Promise<WorkoutAvailable[]> {
   const supabase = await createClient();
@@ -18,4 +18,12 @@ export async function getRecommendedWorkouts(studentId: string): Promise<Workout
   const supabase = await createClient();
   const { data } = await supabase.rpc("wk_recommend", { p_student: studentId });
   return (data as WorkoutRecommendation[] | null) ?? [];
+}
+
+export async function getSprint(studentId: string): Promise<SprintOverview | null> {
+  const supabase = await createClient();
+  const { data: id } = await supabase.rpc("wk_sprint_current", { p_student: studentId });
+  if (!id) return null;
+  const { data } = await supabase.rpc("wk_sprint_today", { p_sprint: id as string });
+  return (data as SprintOverview | null) ?? null;
 }
