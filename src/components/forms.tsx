@@ -685,23 +685,17 @@ export function TopicForm({
             className={`${inputClass} bg-slate-100`}
           />
         </Field>
-        <Field label="Class" name="class">
-          <select
+        <Field
+          label="Class"
+          name="class"
+          hint="Topics are for the class your child is registered in."
+        >
+          <input
             id="class"
-            value={level}
-            onChange={(e) => {
-              setLevel(Number(e.target.value));
-              setSubject("");
-              setChapterId("");
-            }}
-            className={inputClass}
-          >
-            {[5, 6, 7, 8, 9, 10, 11, 12].map((c) => (
-              <option key={c} value={c}>
-                Class {c}
-              </option>
-            ))}
-          </select>
+            value={`Class ${level}`}
+            disabled
+            className={`${inputClass} bg-slate-100`}
+          />
         </Field>
         <Field label="Subject" name="subject">
           <select
