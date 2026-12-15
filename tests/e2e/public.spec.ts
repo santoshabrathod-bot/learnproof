@@ -78,6 +78,8 @@ for (const path of [
   "/p/followups/00000000-0000-4000-8000-000000000000",
   "/s/cogassess/00000000-0000-4000-8000-000000000000",
   "/p/cogassess/00000000-0000-4000-8000-000000000000",
+  "/s/workout/00000000-0000-4000-8000-000000000000",
+  "/p/workout/00000000-0000-4000-8000-000000000000",
 ]) {
   test(`signed-out visitors cannot open ${path}`, async ({ page }) => {
     await page.goto(path);

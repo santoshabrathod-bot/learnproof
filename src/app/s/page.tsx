@@ -13,6 +13,8 @@ import {
   ParentLinkCodeButton,
 } from "@/components/forms";
 import { TopicList } from "@/components/topic-list";
+import { WorkoutList } from "@/components/workout-list";
+import { getAvailableWorkouts } from "@/lib/workout";
 import { getAssessableTopics, getCogReadyTopics, getCogResults, getOpenAssessments, getOpenCog, getResults } from "@/lib/assessment";
 import { getRegisteredTopics, getVisibleStudents } from "@/lib/curriculum";
 import { bandText } from "@/lib/report";
@@ -44,13 +46,14 @@ export default async function StudentHome() {
     );
   }
   const topics = await getRegisteredTopics(student.id);
-  const [assessable, open, results, cogReady, cogOpen, cogResults] = await Promise.all([
+  const [assessable, open, results, cogReady, cogOpen, cogResults, workouts] = await Promise.all([
     getAssessableTopics(topics.map((t) => t.topic_id)),
     getOpenAssessments(student.id),
     getResults(student.id),
     getCogReadyTopics(topics.map((t) => t.topic_id)),
     getOpenCog(student.id),
     getCogResults(student.id),
+    getAvailableWorkouts(student.id),
   ]);
   return (
     <>
@@ -118,6 +121,9 @@ export default async function StudentHome() {
               cogResults={cogResults}
             />
           )}
+        </Card>
+        <Card title="Practice workouts">
+          <WorkoutList workouts={workouts} studentId={student.id} />
         </Card>
         <Card title="Upcoming reassessments">
           <p className="text-sm text-muted">
