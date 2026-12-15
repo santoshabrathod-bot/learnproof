@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { startTransition, useActionState, useMemo, useState } from "react";
+import Link from "next/link";
 import { signIn, signUp } from "@/app/actions/auth";
 import {
   addChild,
@@ -598,9 +599,11 @@ export type CurriculumChapter = {
 export function TopicForm({
   students,
   chapters,
+  nextHref,
 }: {
   students: { id: string; name: string; classLevel: number }[];
   chapters: CurriculumChapter[];
+  nextHref: string;
 }) {
   const [state, action, pending] = useActionState(registerTopic, initialState);
   const [studentId, setStudentId] = useState(students[0]?.id ?? "");
@@ -610,6 +613,7 @@ export function TopicForm({
   const [query, setQuery] = useState("");
   const [chapterId, setChapterId] = useState("");
   const [custom, setCustom] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
 
   const subjects = useMemo(() => {
     const map = new Map<string, string>();
@@ -638,7 +642,17 @@ export function TopicForm({
   const today = new Date().toISOString().slice(0, 10);
 
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form
+      // Submitted by hand so React does not reset the controlled selects
+      // (class, subject, chapter) to their first option after saving.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="space-y-4"
+      noValidate
+    >
       <div className="grid gap-4 sm:grid-cols-2">
         {students.length > 1 ? (
           <Field label="For" name="studentId">
@@ -672,7 +686,10 @@ export function TopicForm({
             className={`${inputClass} bg-slate-100`}
           />
         </Field>
-        <Field label="Class" name="class">
+        <Field
+          label="Class"
+          name="class"
+        >
           <select
             id="class"
             value={level}
@@ -680,6 +697,7 @@ export function TopicForm({
               setLevel(Number(e.target.value));
               setSubject("");
               setChapterId("");
+              setConfirmed(false);
             }}
             className={inputClass}
           >
@@ -714,6 +732,21 @@ export function TopicForm({
           Chapter lists for Class {level} are not loaded yet. Classes 5 to 8 are
           available now.
         </Notice>
+      ) : null}
+      {student && level !== student.classLevel ? (
+        <label className="flex min-h-11 items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
+          <input
+            type="checkbox"
+            checked={confirmed}
+            onChange={(e) => setConfirmed(e.target.checked)}
+            className="mt-1 accent-indigo-700"
+          />
+          <span>
+            {student.name} is registered in Class {student.classLevel}. I
+            confirm, as parent or guardian, that this topic is from Class{" "}
+            {level}.
+          </span>
+        </label>
       ) : null}
       <Field label="Search chapters and topics" name="search">
         <input
@@ -837,12 +870,22 @@ export function TopicForm({
         </select>
       </Field>
       <Result state={state} />
+      {state.ok ? (
+        <p>
+          <Link
+            href={nextHref}
+            className="inline-flex min-h-11 items-center rounded-lg bg-indigo-700 px-4 text-sm font-semibold text-white"
+          >
+            Go to assessments and practice
+          </Link>
+        </p>
+      ) : null}
       {!chapter ? (
         <p className="text-sm text-muted">
           Choose a chapter, then a topic, to continue.
         </p>
       ) : null}
-      <Button type="submit" disabled={pending || !chapter}>
+      <Button type="submit" disabled={pending || !chapter || (!!student && level !== student.classLevel && !confirmed)}>
         {pending ? "Saving…" : "Register topic"}
       </Button>
     </form>

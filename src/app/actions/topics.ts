@@ -63,6 +63,6 @@ export async function registerTopic(
   return {
     ok: true,
     message:
-      "Topic registered. You can start an assessment when assessments open in the next release.",
+      "Topic registered. If this topic has a check ready, you can start it from the next page.",
   };
 }
