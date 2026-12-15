@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { startTransition, useActionState, useMemo, useState } from "react";
+import Link from "next/link";
 import { signIn, signUp } from "@/app/actions/auth";
 import {
   addChild,
@@ -598,9 +599,11 @@ export type CurriculumChapter = {
 export function TopicForm({
   students,
   chapters,
+  nextHref,
 }: {
   students: { id: string; name: string; classLevel: number }[];
   chapters: CurriculumChapter[];
+  nextHref: string;
 }) {
   const [state, action, pending] = useActionState(registerTopic, initialState);
   const [studentId, setStudentId] = useState(students[0]?.id ?? "");
@@ -638,7 +641,17 @@ export function TopicForm({
   const today = new Date().toISOString().slice(0, 10);
 
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form
+      // Submitted by hand so React does not reset the controlled selects
+      // (class, subject, chapter) to their first option after saving.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="space-y-4"
+      noValidate
+    >
       <div className="grid gap-4 sm:grid-cols-2">
         {students.length > 1 ? (
           <Field label="For" name="studentId">
@@ -837,6 +850,16 @@ export function TopicForm({
         </select>
       </Field>
       <Result state={state} />
+      {state.ok ? (
+        <p>
+          <Link
+            href={nextHref}
+            className="inline-flex min-h-11 items-center rounded-lg bg-indigo-700 px-4 text-sm font-semibold text-white"
+          >
+            Go to assessments and practice
+          </Link>
+        </p>
+      ) : null}
       {!chapter ? (
         <p className="text-sm text-muted">
           Choose a chapter, then a topic, to continue.

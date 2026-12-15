@@ -37,6 +37,7 @@ export default async function RegisterTopicPage() {
               },
             ]}
             chapters={chapters}
+            nextHref="/s"
           />
         </Card>
       )}

@@ -40,6 +40,7 @@ export default async function ParentRegisterTopicPage({
               },
             ]}
             chapters={chapters}
+            nextHref={`/p/children/${student.id}`}
           />
         </Card>
       )}
