@@ -145,6 +145,67 @@ export function checkDraft(template: string, draft: Draft): string[] {
   return p;
 }
 
+// Repairs the small, common slips in a model's reply before the checks run: an answer without its type, feedback written as one
+// string or left out, a missing expected answer, hints that name no step. It never invents answers, marks or content. Real
+// problems are still caught by checkDraft.
+export function normalizeDraft(draft: Draft): Draft {
+  const d: Draft = { ...draft };
+  const steps = Array.isArray(d.steps) ? (d.steps as unknown[]) : [];
+  const fixed = steps.map((raw) => {
+    if (!obj(raw)) return raw;
+    const st: Json = { ...raw };
+    const a: Json = obj(st.answer) ? { ...st.answer } : {};
+    for (const k of ["type", "correct", "options", "accepted", "groups", "pass", "unit", "feedback"]) {
+      if (a[k] === undefined && st[k] !== undefined) a[k] = st[k];
+    }
+    if (a.type === undefined) {
+      if (Array.isArray(a.groups)) a.type = "recall";
+      else if (Array.isArray(a.accepted)) a.type = "text";
+      else if (Array.isArray(a.options)) a.type = Array.isArray(a.correct) ? "order" : "mcq";
+      else if (typeof a.correct === "string" && FRACTION.test(a.correct)) a.type = "fraction";
+    }
+    const options = Array.isArray(a.options) ? (a.options as unknown[]).filter(obj) : [];
+    const perOption = options.length > 0 && options.every((o) => "credit" in o);
+    if (!perOption) {
+      const f = a.feedback;
+      if (typeof f === "string" && f.trim()) a.feedback = { right: f.trim(), wrong: f.trim() };
+      else if (!obj(f)) a.feedback = {};
+      const f2 = a.feedback as Json;
+      if (!str(f2.right, 3, 300)) f2.right = "That is right.";
+      if (!str(f2.wrong, 3, 300)) f2.wrong = "Not quite. Look at this step again.";
+    }
+    st.answer = a;
+    return st;
+  });
+  d.steps = fixed;
+  const ids = fixed.filter(obj).map((x) => String((x as Json).id));
+  const ladder = Array.isArray(d.hint_ladder) ? (d.hint_ladder as unknown[]) : [];
+  d.hint_ladder = ladder.flatMap((h) => {
+    if (!obj(h) || typeof h.step !== "string" || !ids.includes(h.step)) return [];
+    const levels = (Array.isArray(h.levels) ? h.levels : typeof h.levels === "string" ? [h.levels] : [])
+      .filter((l): l is string => typeof l === "string" && l.trim().length >= 3)
+      .map((l) => l.trim().slice(0, 200))
+      .slice(0, 3);
+    return levels.length ? [{ step: h.step, levels }] : [];
+  });
+  if (!str(d.expected_answer, 1, 200)) {
+    const last = [...fixed].reverse().find((x): x is Json => obj(x) && obj((x as Json).answer));
+    const a = last && (last.answer as Json);
+    let e = "";
+    if (a) {
+      const opts = Array.isArray(a.options) ? (a.options as Json[]) : [];
+      if (typeof a.correct === "string" && opts.some((o) => String(o.id) === a.correct)) e = String(opts.find((o) => String(o.id) === a.correct)?.text ?? "");
+      else if (typeof a.correct === "string") e = a.correct;
+      else if (Array.isArray(a.accepted) && typeof a.accepted[0] === "string") e = a.accepted[0];
+      else if (Array.isArray(a.groups)) e = (a.groups as unknown[]).map((g) => (Array.isArray(g) ? String(g[0]) : "")).filter(Boolean).join(", ");
+      else if (opts.length) e = String(opts.find((o) => o.credit === 1)?.text ?? "");
+    }
+    if (e.trim()) d.expected_answer = e.trim().slice(0, 200);
+  }
+  if (typeof d.title === "string") d.title = d.title.trim();
+  return d;
+}
+
 // Pulls the first JSON object out of a model reply, tolerating code fences.
 export function parseDraft(text: string): Draft | null {
   const start = text.indexOf("{");

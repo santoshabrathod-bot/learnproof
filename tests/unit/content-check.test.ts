@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { checkDraft, parseDraft } from "@/lib/content-check";
+import { checkDraft, normalizeDraft, parseDraft } from "@/lib/content-check";
+import { EXAMPLES } from "@/lib/draft-examples";
 
 const ladder = {
   title: "Savings: book then pen",
@@ -68,5 +69,44 @@ describe("parseDraft", () => {
   });
   it("returns null for text without JSON", () => {
     expect(parseDraft("sorry")).toBeNull();
+  });
+});
+
+describe("worked examples in the AI prompt", () => {
+  for (const [template, ex] of Object.entries(EXAMPLES)) {
+    it(`${template} example passes the checker as written`, () => {
+      expect(checkDraft(template, ex)).toEqual([]);
+    });
+    it(`${template} example still passes after repair`, () => {
+      expect(checkDraft(template, normalizeDraft(ex))).toEqual([]);
+    });
+  }
+});
+
+describe("normalizeDraft", () => {
+  it("repairs the slips seen in real replies", () => {
+    for (const [template, ex] of Object.entries(EXAMPLES)) {
+      const broken = clone(ex) as Record<string, unknown>;
+      delete broken.expected_answer;
+      for (const st of broken.steps as Record<string, unknown>[]) {
+        const a = st.answer as Record<string, unknown>;
+        delete a.type; // answer type left out
+        if (!Array.isArray(a.options) || !(a.options as Record<string, unknown>[]).every((o) => "credit" in o)) delete a.feedback; // feedback left out
+        if (a.correct !== undefined && !Array.isArray(a.correct) && template === "sniper_mode") a.type = "text";
+      }
+      broken.hint_ladder = [{ step: "nope", levels: ["Look again at this."] }, { step: "dump", levels: [] }];
+      const fixed = normalizeDraft(broken);
+      const problems = checkDraft(template, fixed).filter((p) => !/answer type|index_set|tappable|unit/.test(p));
+      expect(problems.filter((p) => /expected answer|feedback|hint ladder/.test(p))).toEqual([]);
+    }
+  });
+  it("reads feedback written as one string and an expected answer from the last step", () => {
+    const d = normalizeDraft({ title: "A fine title", play: { problem: "A problem that is long enough to pass." }, steps: [{ id: "final", text: "Pick one.", marks: 1, answer: { type: "mcq", options: [{ id: "a", text: "Yes" }, { id: "b", text: "No" }], correct: "a", feedback: "Right answer here" } }] });
+    expect(d.expected_answer).toBe("Yes");
+    expect(checkDraft("unscaffold_ladder", d)).toEqual([]);
+  });
+  it("does not invent a missing answer", () => {
+    const d = normalizeDraft({ title: "A fine title", play: { problem: "A problem that is long enough to pass." }, steps: [{ id: "final", text: "Pick one.", marks: 1, answer: { type: "mcq", options: [{ id: "a", text: "Yes" }, { id: "b", text: "No" }] } }] });
+    expect(checkDraft("unscaffold_ladder", d).join()).toMatch(/correct is not one of the options/);
   });
 });

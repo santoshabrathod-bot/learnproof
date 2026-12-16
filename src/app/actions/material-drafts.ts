@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { aiConfigured, writeMaterialDraft } from "@/lib/ai";
-import { GEN_PROMPT_VERSION, checkDraft, parseDraft } from "@/lib/content-check";
+import { GEN_PROMPT_VERSION, checkDraft, normalizeDraft, parseDraft } from "@/lib/content-check";
 import { FORMATS } from "@/lib/workout-formats";
 
 // One draft per call, so a slow model reply cannot time out a whole batch. The database decides whether the material
@@ -21,8 +21,9 @@ export async function generateMaterialDraft(materialId: string, template: string
   } catch {
     return { ok: false, message: "The AI did not answer. Nothing was saved." };
   }
-  const draft = parseDraft(reply.text);
-  if (!draft) return { ok: false, message: "The reply could not be read. Nothing was saved." };
+  const parsed = parseDraft(reply.text);
+  if (!parsed) return { ok: false, message: "The reply could not be read. Nothing was saved." };
+  const draft = normalizeDraft(parsed);
   const problems = checkDraft(template, draft);
   if (problems.length > 0) return { ok: false, message: `Did not pass the checks: ${problems.slice(0, 2).join("; ")}`.slice(0, 300) };
   const { error: e2 } = await supabase.rpc("material_draft_add", {

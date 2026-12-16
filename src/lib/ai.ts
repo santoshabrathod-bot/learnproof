@@ -1,6 +1,7 @@
 import "server-only";
 import type { ReviewItem } from "@/lib/assessment";
 import { FEEDBACK_PROMPT_VERSION, checkFeedback } from "@/lib/feedback-check";
+import { EXAMPLES } from "@/lib/draft-examples";
 
 export const AI_MODEL = process.env.AI_MODEL || "claude-sonnet-5-5";
 
@@ -120,7 +121,7 @@ export async function writeMaterialDraft(r: { template: string; classLevel: numb
       model: AI_MODEL,
       max_tokens: 3000,
       system:
-        "You write one short practice item for a CBSE school student from the teaching material given, for a teacher to review. Use only facts that the material states. Every answer must be correct and checkable from the material. Keep language simple and kind; never mention scores or grades. Reply with a single JSON object and nothing else, with these keys: title, expected_answer, play, steps, hint_ladder. Every step needs id (lowercase letters, digits or underscore), text, marks, answer. Answer feedback is {\"right\":\"..\",\"wrong\":\"..\",\"reveal\":\"..\"} unless the options carry their own feedback. If the material is not about numbers, use an mcq step (2 to 4 options, a correct option id, feedback) wherever the format below shows a fraction step, except in sniper_mode and brain_dump. Format rules: " + shape,
+        "You write one short practice item for a CBSE school student from the teaching material given, for a teacher to review. Use only facts that the material states. Every answer must be correct and checkable from the material. Keep language simple and kind; never mention scores or grades. Reply with a single JSON object and nothing else, with these keys: title, expected_answer, play, steps, hint_ladder. Every step needs id (lowercase letters, digits or underscore), text, marks, answer. Answer feedback is {\"right\":\"..\",\"wrong\":\"..\",\"reveal\":\"..\"} unless the options carry their own feedback. If the material is not about numbers, use an mcq step (2 to 4 options, a correct option id, feedback) wherever the format below shows a fraction step, except in sniper_mode and brain_dump. Every step needs its own answer object with a type, and every answer needs a feedback object with right and wrong text (except mcq options that carry credit and feedback). expected_answer is required. hint_ladder entries each name a step id and give 1 to 3 short hints that never state the answer; use [] if unsure. Format rules: " + shape + " Here is a complete correct reply for this format about another topic. Use the same keys and the same structure exactly, but write new content from the material: " + JSON.stringify(EXAMPLES[r.template]),
       messages: [{ role: "user", content: JSON.stringify({ class: r.classLevel, title: r.title, difficulty: r.difficulty, format: r.template, material: r.material.slice(0, 12000) }) }],
     }),
     signal: AbortSignal.timeout(60_000),

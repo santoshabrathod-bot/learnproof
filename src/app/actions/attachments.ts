@@ -48,11 +48,11 @@ export async function extractAttachmentText(id: string, path: string, mime: stri
 export async function readMaterialFiles(materialId: string): Promise<{ read: number; note: string | null }> {
   const supabase = await createClient();
   const { data } = await supabase.rpc("attachments_list", { p_kind: "material", p_parents: [materialId] });
-  const files = (data as { id: string; path: string; mime: string }[] | null) ?? [];
-  let read = 0;
+  const files = (data as { id: string; path: string; mime: string; text_chars: number }[] | null) ?? [];
+  let read = files.filter((f) => f.text_chars > 0).length; // text already saved (typed, read by AI, or corrected) is kept as it is
   let note: string | null = null;
   for (const f of files) {
-    if (f.mime !== "application/pdf" && f.mime !== "text/plain") continue;
+    if (f.text_chars > 0 || (f.mime !== "application/pdf" && f.mime !== "text/plain")) continue;
     const r = await extractAttachmentText(f.id, f.path, f.mime);
     if (r.ok) read++;
     else note = r.note;
