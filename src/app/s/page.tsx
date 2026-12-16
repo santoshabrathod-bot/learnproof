@@ -16,6 +16,8 @@ import { TopicList } from "@/components/topic-list";
 import { WorkoutList } from "@/components/workout-list";
 import { PracticeDigest } from "@/components/practice-digest";
 import { BadgeRow, SprintCard } from "@/components/sprint-card";
+import { getRewards } from "@/lib/rewards";
+import { RewardsCard } from "@/components/rewards-card";
 import { getAvailableWorkouts, getAwards, getDigest, getRecommendedWorkouts, getSprint } from "@/lib/workout";
 import { getAssessableTopics, getCogReadyTopics, getCogResults, getOpenAssessments, getOpenCog, getResults } from "@/lib/assessment";
 import { getRegisteredTopics, getSiblingTopics, getVisibleStudents } from "@/lib/curriculum";
@@ -54,7 +56,7 @@ export default async function StudentHome() {
   const topics = await getRegisteredTopics(student.id);
   const siblings = await getSiblingTopics(topics.map((t) => t.topic_id));
   const checkIds = [...topics.map((t) => t.topic_id), ...siblings.map((t) => t.id)];
-  const [dash, assessable, open, results, cogReady, cogOpen, cogResults, workouts, recommended, sprint, awards, digest] = await Promise.all([
+  const [dash, assessable, open, results, cogReady, cogOpen, cogResults, workouts, recommended, sprint, awards, digest, rewards] = await Promise.all([
     getDashboardData(student.id),
     getAssessableTopics(checkIds),
     getOpenAssessments(student.id),
@@ -67,6 +69,7 @@ export default async function StudentHome() {
     getSprint(student.id),
     getAwards(student.id),
     getDigest(student.id),
+    getRewards(student.id),
   ]);
   const first = recommended[0];
   const insight = buildInsight({
@@ -80,7 +83,7 @@ export default async function StudentHome() {
   const plan = (sprint && !sprint.ended && sprint.items.length ? sprint.items.filter((w) => !w.done) : recommended).slice(0, 3);
   return (
     <>
-      <Header name={student.full_name} classLevel={student.class_level} streak={sprint?.streak ?? 0} />
+      <Header name={student.full_name} classLevel={student.class_level} streak={rewards.summary.streak} />
       {student.consent_status !== "granted" ? (
         <Card title="A parent needs to link your account" className="mb-4">
           <Notice tone="info">
@@ -149,11 +152,14 @@ export default async function StudentHome() {
         <DCard title="Your Performance Insight" className="lg:col-span-6">
           <InsightCard insight={insight} />
         </DCard>
+        <DCard title="Your level" className="lg:col-span-6">
+          <RewardsCard summary={rewards.summary} gifts={rewards.gifts} />
+        </DCard>
         <DCard id="achievements" title="Achievements" className="lg:col-span-6">
           <BadgeRow awards={awards} />
         </DCard>
         <DCard id="workouts" title="Practice workouts" className="lg:col-span-12">
-          <WorkoutList workouts={workouts} studentId={student.id} recommended={recommended} />
+          <WorkoutList ghosts={rewards.ghosts} workouts={workouts} studentId={student.id} recommended={recommended} />
         </DCard>
         <DCard title="This week's practice" className="lg:col-span-6">
           <PracticeDigest digest={digest} />

@@ -5,8 +5,9 @@ import { startWorkout } from "@/app/actions/workout";
 import { initialState } from "@/app/actions/types";
 import { Button, Notice } from "@/components/ui";
 import type { WorkoutAvailable, WorkoutRecommendation } from "@/lib/workout-types";
+import type { Ghost } from "@/lib/rewards";
 
-export function Row({ w, studentId }: { w: WorkoutAvailable & { reason?: string }; studentId: string }) {
+export function Row({ w, studentId, ghost }: { w: WorkoutAvailable & { reason?: string }; studentId: string; ghost?: Ghost }) {
   const [state, action, pending] = useActionState(startWorkout, initialState);
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -17,6 +18,12 @@ export function Row({ w, studentId }: { w: WorkoutAvailable & { reason?: string 
           {w.unreviewed ? " · draft, not yet reviewed" : ""}
         </p>
         {w.reason ? <p className="text-xs font-medium text-violet-700">{w.reason}</p> : null}
+        {ghost?.active ? (
+          <p className="text-xs font-medium text-teal-700">
+            Rematch: beat your own {Math.round(ghost.percent)}%. Open until {new Date(ghost.expires_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}.
+            {ghost.previous_percent !== null ? ` (Your time before that: ${Math.round(ghost.previous_percent)}%.)` : ""}
+          </p>
+        ) : null}
         {state.error ? <Notice tone="error">{state.error}</Notice> : null}
       </div>
       <form action={action}>
@@ -30,7 +37,8 @@ export function Row({ w, studentId }: { w: WorkoutAvailable & { reason?: string 
   );
 }
 
-export function WorkoutList({ workouts, studentId, recommended = [] }: { workouts: WorkoutAvailable[]; studentId: string; recommended?: WorkoutRecommendation[] }) {
+export function WorkoutList({ workouts, studentId, recommended = [], ghosts = [] }: { workouts: WorkoutAvailable[]; studentId: string; recommended?: WorkoutRecommendation[]; ghosts?: Ghost[] }) {
+  const ghostOf = (id: string) => ghosts.find((g) => g.content_id === id);
   if (workouts.length === 0) {
     return <p className="text-sm text-muted">Practice workouts appear here once a topic with workouts is registered.</p>;
   }
@@ -41,7 +49,7 @@ export function WorkoutList({ workouts, studentId, recommended = [] }: { workout
           <h3 className="pt-3 text-sm font-semibold text-violet-900">Recommended for today</h3>
           <ul className="divide-y divide-violet-200">
             {recommended.map((w) => (
-              <Row key={w.content_id} w={w} studentId={studentId} />
+              <Row key={w.content_id} w={w} studentId={studentId} ghost={ghostOf(w.content_id)} />
             ))}
           </ul>
           <p className="pb-3 text-xs text-muted">Chosen by fixed rules from your last cognitive check and recent practice.</p>
@@ -49,7 +57,7 @@ export function WorkoutList({ workouts, studentId, recommended = [] }: { workout
       ) : null}
       <ul className="divide-y divide-line">
         {workouts.map((w) => (
-          <Row key={w.content_id} w={w} studentId={studentId} />
+          <Row key={w.content_id} w={w} studentId={studentId} ghost={ghostOf(w.content_id)} />
         ))}
       </ul>
       <p className="mt-2 text-xs text-muted">Practice never changes your measured profile. Only a reassessment does.</p>

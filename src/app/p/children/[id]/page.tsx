@@ -16,6 +16,8 @@ import { PrivacyChoices } from "@/components/privacy-choices";
 import { WorkoutList } from "@/components/workout-list";
 import { PracticeDigest } from "@/components/practice-digest";
 import { BadgeRow, SprintCard } from "@/components/sprint-card";
+import { getRewards } from "@/lib/rewards";
+import { ParentRewards } from "@/components/rewards-card";
 import { getAvailableWorkouts, getAwards, getDigest, getRecommendedWorkouts, getSprint } from "@/lib/workout";
 import { getAssessableTopics, getCogReadyTopics, getCogResults, getOpenAssessments, getOpenCog, getResults } from "@/lib/assessment";
 import { bandText } from "@/lib/report";
@@ -56,7 +58,7 @@ export default async function ChildPage({
   ]);
   const siblings = await getSiblingTopics(topics.map((t) => t.topic_id));
   const checkIds = [...topics.map((t) => t.topic_id), ...siblings.map((t) => t.id)];
-  const [dash, assessable, open, results, cogReady, cogOpen, cogResults, workouts, recommended, sprint, awards, digest] = await Promise.all([
+  const [dash, assessable, open, results, cogReady, cogOpen, cogResults, workouts, recommended, sprint, awards, digest, rewards] = await Promise.all([
     getDashboardData(id),
     getAssessableTopics(checkIds),
     getOpenAssessments(id),
@@ -69,6 +71,7 @@ export default async function ChildPage({
     getSprint(id),
     getAwards(id),
     getDigest(id),
+    getRewards(id),
   ]);
   const first = recommended[0];
   const insight = buildInsight({
@@ -82,7 +85,7 @@ export default async function ChildPage({
   const active = (enrollments ?? []).filter((e) => e.status === "active");
   return (
     <>
-      <Header parent name={student.full_name} classLevel={student.class_level} streak={sprint?.streak ?? 0} />
+      <Header parent name={student.full_name} classLevel={student.class_level} streak={rewards.summary.streak} />
       <DCard title={`How ${student.full_name.split(" ")[0]} is doing`} sub="Thinking skills, in plain words." className="mb-4">
         <ParentSummary name={student.full_name} data={dash} insight={insight} />
       </DCard>
@@ -152,11 +155,14 @@ export default async function ChildPage({
         <DCard title="7-day sprint" className="lg:col-span-6">
           <SprintCard studentId={id} sprint={sprint} />
         </DCard>
+        <DCard title="Points, level and gifts" className="lg:col-span-6">
+          <ParentRewards studentId={id} summary={rewards.summary} gifts={rewards.gifts} />
+        </DCard>
         <DCard title="Practice badges" className="lg:col-span-6">
           <BadgeRow awards={awards} />
         </DCard>
         <DCard title="Practice workouts" className="lg:col-span-6">
-          <WorkoutList workouts={workouts} studentId={id} recommended={recommended} />
+          <WorkoutList ghosts={rewards.ghosts} workouts={workouts} studentId={id} recommended={recommended} />
         </DCard>
         {!student.profile_id ? (
           <Card title="Give your child a login" className="lg:col-span-6">
