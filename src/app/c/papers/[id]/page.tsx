@@ -5,6 +5,8 @@ import { Button, Card, PageTitle } from "@/components/ui";
 import { approveSolution, enterPaperMarks, generateSolutions, saveSolution } from "@/app/actions/materials";
 import { createClient } from "@/lib/supabase/server";
 import { aiConfigured } from "@/lib/ai";
+import { getAttachments } from "@/lib/attachments";
+import { AttachmentList, AttachmentPicker } from "@/components/attachments";
 
 export const metadata: Metadata = { title: "Paper" };
 
@@ -19,6 +21,7 @@ export default async function PaperPage({ params }: { params: Promise<{ id: stri
   const d = data as { paper: { title: string; class_level: number; institution_id: string }; questions: Q[]; students: S[] };
   const { data: inst } = await supabase.from("institutions").select("ai_material_ok").eq("id", d.paper.institution_id).maybeSingle();
   const aiOn = Boolean(inst?.ai_material_ok) && aiConfigured();
+  const files = (await getAttachments(supabase, "paper", [id]))[id] ?? [];
   const total = d.questions.reduce((a, q) => a + Number(q.max_marks), 0);
   const weak = d.questions.filter((q) => q.avg_percent !== null && q.avg_percent < 40);
   return (
@@ -34,6 +37,11 @@ export default async function PaperPage({ params }: { params: Promise<{ id: stri
           </ul>
           {weak.length > 0 ? <p className="mt-2 text-sm font-medium">Most marks were lost on: {weak.map((q) => `Q${q.position}`).join(", ")}. Worth re-teaching.</p> : null}
           <p className="mt-2 text-xs text-muted">Worked out by fixed rules from the marks you enter.</p>
+        </Card>
+        <Card title="Question paper and files" className="lg:col-span-2">
+          <p className="text-xs text-muted">Attach the paper, a marking scheme or scanned answer sheets. Only the centre owner and the teachers of this paper's batch can open them.</p>
+          <AttachmentList files={files} revalidate={`/c/papers/${id}`} />
+          <AttachmentPicker kind="paper" parent={id} />
         </Card>
         <Card title="Enter marks">
           {d.students.length === 0 ? <p className="text-sm text-muted">No children you may see are enrolled for this paper.</p> : (

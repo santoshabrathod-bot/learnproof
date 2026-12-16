@@ -4,6 +4,8 @@ import { Button, Card, PageTitle } from "@/components/ui";
 import { addMaterial, decideMaterial, retireMaterial, submitMaterial } from "@/app/actions/materials";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/auth";
+import { getAttachments } from "@/lib/attachments";
+import { AttachmentList, AttachmentPicker } from "@/components/attachments";
 
 export const metadata: Metadata = { title: "Study material" };
 
@@ -22,6 +24,7 @@ export default async function Materials() {
   const isOwner = mem.role === "owner";
   const { data } = await supabase.rpc("materials_for_centre", { p_institution: mem.institutions.id });
   const items = (data as Item[] | null) ?? [];
+  const files = await getAttachments(supabase, "material", items.map((i) => i.id));
   return (
     <>
       <p className="mb-2 text-sm"><Link href="/c" className="text-accent underline">← Centre</Link></p>
@@ -34,10 +37,10 @@ export default async function Materials() {
             <select name="classLevel" aria-label="Class" defaultValue="7" className="rounded-lg border border-line px-3 py-2">
               {[5, 6, 7, 8, 9, 10, 11, 12].map((c) => <option key={c} value={c}>Class {c}</option>)}
             </select>
-            <textarea name="body" required minLength={20} maxLength={20000} rows={8} placeholder="Paste the notes or syllabus text" aria-label="Material text" className="rounded-lg border border-line px-3 py-2" />
+            <textarea name="body" required minLength={20} maxLength={20000} rows={8} placeholder="Paste the notes or syllabus text (you can attach files after saving)" aria-label="Material text" className="rounded-lg border border-line px-3 py-2" />
             <Button type="submit">Save as draft</Button>
           </form>
-          <p className="mt-2 text-xs text-muted">A draft is private to you. Send it for review; {isOwner ? "you approve it as the owner." : "the centre owner approves it."} Nothing is used for questions until it is approved.</p>
+          <p className="mt-2 text-xs text-muted">Save first, then attach your syllabus or papers to it from the library. A draft is private to you. Send it for review; {isOwner ? "you approve it as the owner." : "the centre owner approves it."} Nothing is used for questions until it is approved.</p>
         </Card>
         <Card title="Library">
           {items.length === 0 ? <p className="text-sm text-muted">Nothing here yet.</p> : (
@@ -47,6 +50,8 @@ export default async function Materials() {
                   <p className="font-medium">{i.title} <span className="text-xs font-normal text-muted">Class {i.class_level} · {SOURCE[i.source]}</span></p>
                   <p className="text-xs text-muted">{STATUS[i.status] ?? i.status} · {i.author}</p>
                   <p className="text-xs">{i.excerpt}…</p>
+                  <AttachmentList files={files[i.id] ?? []} revalidate="/c/materials" />
+                  {(i.source === "platform" ? false : isOwner || (i.mine && i.status === "draft")) ? <AttachmentPicker kind="material" parent={i.id} /> : null}
                   <div className="mt-1 flex flex-wrap gap-2">
                     {i.mine && i.status === "draft" ? (
                       <form action={submitMaterial}><input type="hidden" name="materialId" value={i.id} /><Button type="submit" variant="secondary">Send for review</Button></form>
