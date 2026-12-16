@@ -271,3 +271,13 @@ export async function setConsent(formData: FormData) {
   });
   revalidatePath("/p");
 }
+
+// A parent lets their child see a note from the centre.
+export async function releaseNote(formData: FormData) {
+  const id = String(formData.get("noteId") ?? "");
+  if (!id) return;
+  const supabase = await createClient();
+  await supabase.rpc("teacher_note_release", { p_note: id });
+  revalidatePath("/p");
+  revalidatePath("/s");
+}
