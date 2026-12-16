@@ -39,7 +39,7 @@ export default async function PaperPage({ params }: { params: Promise<{ id: stri
           <p className="mt-2 text-xs text-muted">Worked out by fixed rules from the marks you enter.</p>
         </Card>
         <Card title="Question paper and files" className="lg:col-span-2">
-          <p className="text-xs text-muted">Attach the paper, a marking scheme or scanned answer sheets. Only the centre owner and the teachers of this paper's batch can open them.</p>
+          <p className="text-xs text-muted">Attach the paper, a marking scheme or scanned answer sheets. Only the centre owner and the teachers of this paper&apos;s batch can open them.</p>
           <AttachmentList files={files} revalidate={`/c/papers/${id}`} />
           <AttachmentPicker kind="paper" parent={id} />
         </Card>
