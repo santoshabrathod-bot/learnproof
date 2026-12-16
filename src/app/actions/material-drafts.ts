@@ -49,3 +49,10 @@ export async function decideMaterialDraft(formData: FormData) {
   });
   revalidatePath("/c/materials");
 }
+
+// The owner gives an approved draft to the centre's own enrolled students, or takes it back.
+export async function publishMaterialDraft(formData: FormData) {
+  const supabase = await createClient();
+  await supabase.rpc("material_draft_publish", { p_draft: String(formData.get("draftId") ?? ""), p_on: String(formData.get("on")) === "true" });
+  revalidatePath("/c/materials");
+}
