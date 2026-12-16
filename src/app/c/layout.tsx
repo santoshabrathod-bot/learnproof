@@ -13,7 +13,8 @@ export default async function CentreLayout({
       name={profile.full_name}
       nav={[
         { href: "/c", label: "Centre" },
-        { href: "#", label: "Batch analytics", soon: true },
+        { href: "/c/materials", label: "Study material" },
+        { href: "/c/papers", label: "Papers" },
         { href: "#", label: "Reports", soon: true },
       ]}
     >

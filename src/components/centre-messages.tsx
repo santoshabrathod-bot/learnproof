@@ -63,3 +63,29 @@ export function StudentNotes({ notes }: { notes: StudentNote[] }) {
     </ul>
   );
 }
+
+import type { ParentPaper } from "@/lib/centre-messages";
+
+export function ParentPapers({ papers }: { papers: ParentPaper[] }) {
+  if (papers.length === 0) return <p className="text-sm text-muted">Marks from your child&apos;s centre papers appear here. They are the centre&apos;s own marking and do not change the six-skill profile.</p>;
+  return (
+    <ul className="space-y-3 text-sm">
+      {papers.map((p, i) => (
+        <li key={i} className="rounded-lg border border-line p-3">
+          <p className="font-medium">{p.paper}: {p.marks} / {p.out_of} <span className="text-xs font-normal text-muted">{p.centre} · {when(p.when)}</span></p>
+          <details className="mt-1">
+            <summary className="cursor-pointer text-xs font-medium text-accent">Question by question</summary>
+            <ul className="mt-1 space-y-1">
+              {p.questions.map((q) => (
+                <li key={q.position} className="text-xs">
+                  <b>Q{q.position}</b> {q.prompt} <span className="text-muted">({q.marks}/{q.max})</span>
+                  {q.solution ? <span className="block text-muted">Model answer: {q.solution}</span> : null}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </li>
+      ))}
+    </ul>
+  );
+}

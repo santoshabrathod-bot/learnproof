@@ -105,3 +105,30 @@ export async function writeContentDraft(r: DraftRequest): Promise<{ text: string
   if (!text) throw new Error("empty model reply");
   return { text, model: AI_MODEL };
 }
+
+// ---------- Papers: draft solved answers ----------
+// Only the wording of a centre's own questions is sent, and only if the owner switched outside AI on.
+// Never a name, a mark or a child's answer. The reply is a draft: a teacher reviews it before a parent sees it.
+export async function writeSolutions(classLevel: number, questions: { n: number; prompt: string; marks: number }[]): Promise<Map<number, string>> {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) throw new Error("not configured");
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({
+      model: AI_MODEL,
+      max_tokens: 4000,
+      system:
+        `You write model answers for a CBSE Class ${classLevel} question paper. For each question write a short, correct, step by step solution in plain words a pupil can follow. Do not mention marks. If a question is unclear, say so in the solution instead of guessing. Reply with one line per question and nothing else, in exactly this form: Q<n>: <solution on a single line, steps separated by semicolons>.`,
+      messages: [{ role: "user", content: JSON.stringify(questions) }],
+    }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) throw new Error(`model request failed (${res.status})`);
+  const body = (await res.json()) as { content?: { type: string; text?: string }[] };
+  const text = body.content?.find((c) => c.type === "text")?.text ?? "";
+  const found = new Map<number, string>();
+  for (const m of text.matchAll(/^\s*Q(\d+)\s*[:.)-]\s*(.+?)\s*$/gm)) found.set(Number(m[1]), m[2].slice(0, 1900));
+  if (found.size === 0) throw new Error("unreadable model reply");
+  return found;
+}

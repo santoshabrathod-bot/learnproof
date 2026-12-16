@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Button, Card, EmptyState, PageTitle } from "@/components/ui";
+import { setCentreAi } from "@/app/actions/materials";
 import { assignBatchTeacher, postNotice, removeBatchTeacher, removeNotice, sendTeacherNote } from "@/app/actions/centre";
 import {
   BatchForm,
@@ -30,7 +31,7 @@ type Member = {
   id: string;
   role: string;
   status: string;
-  institutions: { id: string; name: string; city: string | null; kind: string; tagline: string | null; accent_color: string | null };
+  institutions: { id: string; name: string; city: string | null; kind: string; tagline: string | null; accent_color: string | null; ai_material_ok: boolean };
 };
 
 export default async function CentreHome() {
@@ -38,7 +39,7 @@ export default async function CentreHome() {
   const supabase = await createClient();
   const { data: memberships } = await supabase
     .from("institution_members")
-    .select("id, role, status, institutions(id, name, city, kind, tagline, accent_color)")
+    .select("id, role, status, institutions(id, name, city, kind, tagline, accent_color, ai_material_ok)")
     .eq("profile_id", profile!.id)
     .eq("status", "active")
     .returns<Member[]>();
@@ -289,6 +290,19 @@ export default async function CentreHome() {
         {isOwner ? (
           <Card title="Centre profile">
             <CentreProfileForm centre={inst} />
+          </Card>
+        ) : null}
+        {isOwner ? (
+          <Card title="Outside AI for your material">
+            <p className="text-sm text-muted">
+              When on, the wording of your own question papers can be sent to an AI to draft solved answers. Never names, marks or a child&apos;s answers. Every draft waits for a teacher to approve it.
+              {" "}It is {inst.ai_material_ok ? "on" : "off"} now. Each change is logged.
+            </p>
+            <form action={setCentreAi} className="mt-2">
+              <input type="hidden" name="institutionId" value={inst.id} />
+              <input type="hidden" name="on" value={inst.ai_material_ok ? "false" : "true"} />
+              <Button type="submit" variant={inst.ai_material_ok ? "danger" : "secondary"}>{inst.ai_material_ok ? "Switch off" : "Switch on"}</Button>
+            </form>
           </Card>
         ) : null}
         {isOwner ? (
