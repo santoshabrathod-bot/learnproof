@@ -56,7 +56,9 @@ export function SignUpForm({ initialRole }: { initialRole: string }) {
       ? initialRole
       : "parent",
   );
+  const [ownEmail, setOwnEmail] = useState(false);
   if (state.ok) return <Notice tone="success">{state.message}</Notice>;
+  const hideFields = role === "student" && !ownEmail;
   return (
     <form action={action} className="space-y-4" noValidate>
       <fieldset>
@@ -83,6 +85,18 @@ export function SignUpForm({ initialRole }: { initialRole: string }) {
           ))}
         </div>
       </fieldset>
+      {hideFields ? (
+        <div className="space-y-3 rounded-lg bg-accent-soft p-4 text-sm">
+          <p className="font-semibold">No email needed for students.</p>
+          <p>Students need a parent or guardian to link the account and give consent. Ask them to sign in, open your page and choose a username and password for you. Then sign in here with that username.</p>
+          <Link href="/login" className="inline-flex min-h-11 items-center font-semibold text-accent underline">Student sign in</Link>
+          <p className="text-muted">
+            Have your own email?{" "}
+            <button type="button" onClick={() => setOwnEmail(true)} className="min-h-11 font-medium text-accent underline">Sign up with it</button>
+          </p>
+        </div>
+      ) : null}
+      <div className={hideFields ? "hidden" : "space-y-4"}>
       <Field label="Full name" name="fullName" error={err(state, "fullName")}>
         <input
           id="fullName"
@@ -134,7 +148,7 @@ export function SignUpForm({ initialRole }: { initialRole: string }) {
           ) : null}
         </div>
       ) : null}
-      {role === "student" ? (
+      {role === "student" && ownEmail ? (
         <p className="text-sm text-muted">
           Students need a parent or guardian to link the account and give
           consent before topics can be registered.
@@ -144,6 +158,7 @@ export function SignUpForm({ initialRole }: { initialRole: string }) {
       <Button type="submit" disabled={pending} className="w-full">
         {pending ? "Creating account…" : "Create account"}
       </Button>
+      </div>
     </form>
   );
 }
