@@ -12,6 +12,7 @@ import {
 } from "@/lib/curriculum";
 import { createClient } from "@/lib/supabase/server";
 import { TopicList } from "@/components/topic-list";
+import { PrivacyChoices } from "@/components/privacy-choices";
 import { WorkoutList } from "@/components/workout-list";
 import { PracticeDigest } from "@/components/practice-digest";
 import { BadgeRow, SprintCard } from "@/components/sprint-card";
@@ -158,7 +159,7 @@ export default async function ChildPage({
           <WorkoutList workouts={workouts} studentId={id} recommended={recommended} />
         </DCard>
         {!student.profile_id ? (
-          <Card title="Give your child a login">
+          <Card title="Give your child a login" className="lg:col-span-6">
             <p className="mb-3 text-sm text-muted">
               No email needed. Choose a username and password for your child.
             </p>
@@ -170,7 +171,8 @@ export default async function ChildPage({
             </details>
           </Card>
         ) : null}
-        <Card title="Tuition centre sharing">
+        <PrivacyChoices studentId={student.id} policyVersion={policyVersion} className="lg:col-span-6" />
+        <Card title="Tuition centre sharing" className="lg:col-span-6">
           {active.length > 0 ? (
             <ul className="mb-4 space-y-2">
               {active.map((e) => (

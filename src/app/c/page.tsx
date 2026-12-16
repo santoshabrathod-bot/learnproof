@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import { Card, EmptyState, PageTitle } from "@/components/ui";
+import { Button, Card, EmptyState, PageTitle } from "@/components/ui";
+import { assignBatchTeacher, removeBatchTeacher } from "@/app/actions/centre";
 import {
   BatchForm,
+  CentreProfileForm,
   CreateCentreForm,
   InviteForm,
   JoinCentreForm,
@@ -14,11 +16,21 @@ import { getEducatorPractice } from "@/lib/workout";
 
 export const metadata: Metadata = { title: "Centre" };
 
+const ACTIVITY: Record<string, string> = {
+  "institution.created": "Centre created",
+  "institution.profile_changed": "Profile changed",
+  "batch.created": "Batch created",
+  "batch.teacher_assigned": "Teacher added to a batch",
+  "batch.teacher_removed": "Teacher removed from a batch",
+  "enrollment.started": "Student enrolled",
+  "member.joined": "Teacher joined",
+};
+
 type Member = {
   id: string;
   role: string;
   status: string;
-  institutions: { id: string; name: string; city: string | null };
+  institutions: { id: string; name: string; city: string | null; kind: string; tagline: string | null; accent_color: string | null };
 };
 
 export default async function CentreHome() {
@@ -26,7 +38,7 @@ export default async function CentreHome() {
   const supabase = await createClient();
   const { data: memberships } = await supabase
     .from("institution_members")
-    .select("id, role, status, institutions(id, name, city)")
+    .select("id, role, status, institutions(id, name, city, kind, tagline, accent_color)")
     .eq("profile_id", profile!.id)
     .eq("status", "active")
     .returns<Member[]>();
@@ -53,7 +65,7 @@ export default async function CentreHome() {
   const isOwner = membership.role === "owner";
   const results = await getResults();
   const practice = await getEducatorPractice();
-  const [{ data: batches }, { data: team }, { data: enrolments }] =
+  const [{ data: batches }, { data: team }, { data: enrolments }, { data: assigned }, { data: activity }] =
     await Promise.all([
       supabase
         .from("batches")
@@ -62,11 +74,11 @@ export default async function CentreHome() {
         .order("name"),
       supabase
         .from("institution_members")
-        .select("id, role, profiles(full_name)")
+        .select("id, role, profile_id, profiles(full_name)")
         .eq("institution_id", inst.id)
         .eq("status", "active")
         .returns<
-          { id: string; role: string; profiles: { full_name: string } }[]
+          { id: string; role: string; profile_id: string; profiles: { full_name: string } }[]
         >(),
       supabase
         .from("student_enrollments")
@@ -81,9 +93,22 @@ export default async function CentreHome() {
             students: { full_name: string; class_level: number } | null;
           }[]
         >(),
+      supabase.from("batch_teachers").select("batch_id, profile_id"),
+      isOwner
+        ? supabase.rpc("institution_activity", { p_institution: inst.id, p_limit: 20 })
+        : Promise.resolve({ data: null }),
     ]);
   return (
     <>
+      <div
+        className="mb-4 rounded-xl border-l-4 bg-white p-4 shadow-sm"
+        style={{ borderLeftColor: inst.accent_color ?? "#0D9488" }}
+      >
+        <p className="text-lg font-semibold">{inst.name}</p>
+        <p className="text-sm text-muted">
+          {inst.tagline || (inst.kind === "school" ? "School" : "Tuition centre")}
+        </p>
+      </div>
       <PageTitle
         title={inst.name}
         subtitle={[
@@ -151,14 +176,52 @@ export default async function CentreHome() {
         <Card title="Batches">
           {batches && batches.length > 0 ? (
             <ul className="mb-4 divide-y divide-line text-sm">
-              {batches.map((b) => (
-                <li key={b.id} className="py-2">
-                  {b.name}
-                  {b.class_level ? (
-                    <span className="text-muted"> · Class {b.class_level}</span>
-                  ) : null}
-                </li>
-              ))}
+              {batches.map((b) => {
+                const teachers = (assigned ?? []).filter((a) => a.batch_id === b.id);
+                const free = (team ?? []).filter((m) => !teachers.some((t) => t.profile_id === (m as { profile_id?: string }).profile_id));
+                return (
+                  <li key={b.id} className="py-2">
+                    {b.name}
+                    {b.class_level ? (
+                      <span className="text-muted"> · Class {b.class_level}</span>
+                    ) : null}
+                    <p className="text-xs text-muted">
+                      Taught by:{" "}
+                      {teachers.length === 0
+                        ? "nobody yet"
+                        : teachers
+                            .map((t) => (team ?? []).find((m) => (m as { profile_id?: string }).profile_id === t.profile_id)?.profiles.full_name ?? "Teacher")
+                            .join(", ")}
+                    </p>
+                    {isOwner ? (
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
+                        {teachers.map((t) => (
+                          <form key={t.profile_id} action={removeBatchTeacher}>
+                            <input type="hidden" name="batchId" value={b.id} />
+                            <input type="hidden" name="profileId" value={t.profile_id} />
+                            <Button type="submit" variant="danger">
+                              Remove {(team ?? []).find((m) => (m as { profile_id?: string }).profile_id === t.profile_id)?.profiles.full_name ?? "teacher"}
+                            </Button>
+                          </form>
+                        ))}
+                        {free.length > 0 ? (
+                          <form action={assignBatchTeacher} className="flex items-center gap-2">
+                            <input type="hidden" name="batchId" value={b.id} />
+                            <select name="profileId" aria-label={`Add a teacher to ${b.name}`} className="rounded-lg border border-line px-2 py-1 text-sm">
+                              {free.map((m) => (
+                                <option key={m.id} value={(m as { profile_id?: string }).profile_id}>
+                                  {m.profiles.full_name}
+                                </option>
+                              ))}
+                            </select>
+                            <Button type="submit" variant="secondary">Add teacher</Button>
+                          </form>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <p className="mb-4 text-sm text-muted">No batches yet.</p>
@@ -177,6 +240,30 @@ export default async function CentreHome() {
             isOwner={isOwner}
           />
         </Card>
+        {isOwner ? (
+          <Card title="Centre profile">
+            <CentreProfileForm centre={inst} />
+          </Card>
+        ) : null}
+        {isOwner ? (
+          <Card title="Recent activity">
+            {!activity || activity.length === 0 ? (
+              <p className="text-sm text-muted">Nothing yet.</p>
+            ) : (
+              <ul className="divide-y divide-line text-sm">
+                {(activity as { created_at: string; action: string; actor_name: string | null }[]).map((a, i) => (
+                  <li key={i} className="py-1.5">
+                    <span className="font-medium">{ACTIVITY[a.action] ?? a.action}</span>
+                    <span className="text-muted">
+                      {" "}· {a.actor_name ?? "Someone"} · {new Date(a.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-2 text-xs text-muted">Only owners can see this. It cannot be edited.</p>
+          </Card>
+        ) : null}
         <Card title="Teachers">
           <ul className="mb-4 divide-y divide-line text-sm">
             {(team ?? []).map((m) => (

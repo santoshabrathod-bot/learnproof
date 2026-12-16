@@ -253,3 +253,21 @@ export async function createChildLogin(
     message: `Done. ${child?.full_name ?? "Your child"} can sign in with the username "${name}" and the password you chose. Write them down: there is no email to reset them.`,
   };
 }
+
+// A parent turns one privacy choice on or off. It is saved in a permanent log, with the
+// wording version, and takes effect straight away. The database checks it is their child.
+export async function setConsent(formData: FormData) {
+  const student = String(formData.get("studentId") ?? "");
+  const purpose = String(formData.get("purpose") ?? "");
+  const decision = String(formData.get("decision") ?? "");
+  const policy = String(formData.get("policyVersion") ?? "");
+  if (!student || !purpose || !["granted", "withdrawn"].includes(decision)) return;
+  const supabase = await createClient();
+  await supabase.rpc("set_consent", {
+    p_student: student,
+    p_purpose: purpose,
+    p_decision: decision,
+    p_policy: policy,
+  });
+  revalidatePath("/p");
+}
