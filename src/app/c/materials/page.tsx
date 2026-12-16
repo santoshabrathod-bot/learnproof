@@ -37,7 +37,7 @@ export default async function Materials() {
             <select name="classLevel" aria-label="Class" defaultValue="7" className="rounded-lg border border-line px-3 py-2">
               {[5, 6, 7, 8, 9, 10, 11, 12].map((c) => <option key={c} value={c}>Class {c}</option>)}
             </select>
-            <textarea name="body" required minLength={20} maxLength={20000} rows={8} placeholder="Paste the notes or syllabus text" aria-label="Material text" className="rounded-lg border border-line px-3 py-2" />
+            <textarea name="body" rows={8} placeholder="Notes or syllabus text (optional if you attach a file)" aria-label="Material text" className="rounded-lg border border-line px-3 py-2" />
           </CreateWithFiles>
           <p className="mt-2 text-xs text-muted">Attach your syllabus or papers above, or add more later from the library. A draft is private to you. Send it for review; {isOwner ? "you approve it as the owner." : "the centre owner approves it."} Nothing is used for questions until it is approved.</p>
         </Card>
@@ -48,7 +48,7 @@ export default async function Materials() {
                 <li key={i.id} className="py-2">
                   <p className="font-medium">{i.title} <span className="text-xs font-normal text-muted">Class {i.class_level} · {SOURCE[i.source]}</span></p>
                   <p className="text-xs text-muted">{STATUS[i.status] ?? i.status} · {i.author}</p>
-                  <p className="text-xs">{i.excerpt}…</p>
+                  {i.excerpt ? <p className="text-xs">{i.excerpt}…</p> : null}
                   <AttachmentList files={files[i.id] ?? []} revalidate="/c/materials" />
                   {(i.source === "platform" ? false : isOwner || (i.mine && i.status === "draft")) ? <AttachmentPicker kind="material" parent={i.id} /> : null}
                   <div className="mt-1 flex flex-wrap gap-2">

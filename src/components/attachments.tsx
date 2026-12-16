@@ -37,6 +37,9 @@ export function CreateWithFiles({ kind, action, children, buttonLabel }: {
     const fd = new FormData(form);
     const files = (fd.getAll("files") as File[]).filter((f) => f.size > 0);
     fd.delete("files");
+    if (kind === "material" && files.length === 0 && String(fd.get("body") ?? "").trim().length < 20) {
+      return setMsg("Add some notes text, or attach a file.");
+    }
     setBusy(true);
     setMsg(null);
     const { id } = await action(fd);
