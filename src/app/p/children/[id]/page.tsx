@@ -158,7 +158,7 @@ export default async function ChildPage({
           <WorkoutList workouts={workouts} studentId={id} recommended={recommended} />
         </DCard>
         {!student.profile_id ? (
-          <Card title="Give your child a login">
+          <Card title="Give your child a login" className="lg:col-span-6">
             <p className="mb-3 text-sm text-muted">
               No email needed. Choose a username and password for your child.
             </p>
@@ -170,7 +170,7 @@ export default async function ChildPage({
             </details>
           </Card>
         ) : null}
-        <Card title="Tuition centre sharing">
+        <Card title="Tuition centre sharing" className="lg:col-span-6">
           {active.length > 0 ? (
             <ul className="mb-4 space-y-2">
               {active.map((e) => (
