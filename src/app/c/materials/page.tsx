@@ -10,7 +10,7 @@ import { DraftMaker } from "@/components/material-drafts";
 import { decideMaterialDraft, publishMaterialDraft } from "@/app/actions/material-drafts";
 import { FORMATS } from "@/lib/workout-formats";
 
-type Draft = { with_students?: boolean; id: string; material_id: string; template: string; parameter: string; difficulty: string; title: string; status: string; note: string | null; body: { play?: { problem?: string; parts?: { t: string }[] }; expected_answer?: string }; rubric: { steps?: { id: string; text: string; marks: number; answer?: { type?: string; correct?: unknown; options?: { id: string; text: string }[] } }[] } };
+type Draft = { with_students?: boolean; id: string; material_id: string; template: string; parameter: string; difficulty: string; title: string; status: string; note: string | null; body: { play?: { problem?: string; parts?: { t: string }[] }; expected_answer?: string; quality?: { concept?: string; rule?: string; misconception?: string; evidence?: string; why_it_matters?: string; critic?: { scores?: Record<string, number>; note?: string } | null } }; rubric: { steps?: { id: string; text: string; marks: number; answer?: { type?: string; correct?: unknown; options?: { id: string; text: string }[] } }[] } };
 const stepAnswer = (a: NonNullable<NonNullable<Draft["rubric"]["steps"]>[number]["answer"]>) =>
   a.options ? a.options.filter((o) => String(a.correct) === o.id).map((o) => o.text).join(", ") || "see options" : Array.isArray(a.correct) ? a.correct.join(", ") : String(a.correct ?? "");
 
@@ -79,6 +79,15 @@ export default async function Materials() {
                           return (
                             <li key={d.id} className="text-xs">
                               <p className="font-medium">{d.title} <span className="font-normal text-muted">· {f?.name} trains {f?.skill} {f?.skillName} · {d.status === "draft" ? "waiting for review" : d.status === "approved" ? (d.with_students ? "with your students" : "approved") : "rejected"}</span></p>
+                              {d.body.quality?.concept ? (
+                                <div className="mt-1 rounded-md bg-slate-50 p-2 text-muted">
+                                  <p><b className="text-foreground">Tests:</b> {d.body.quality.concept}</p>
+                                  {d.body.quality.misconception ? <p><b className="text-foreground">Wrong idea it catches:</b> {d.body.quality.misconception}</p> : null}
+                                  {d.body.quality.evidence ? <p><b className="text-foreground">From your material:</b> &ldquo;{d.body.quality.evidence}&rdquo;</p> : null}
+                                  {d.body.quality.why_it_matters ? <p><b className="text-foreground">Why it matters:</b> {d.body.quality.why_it_matters}</p> : null}
+                                  {d.body.quality.critic?.scores ? <p><b className="text-foreground">AI reviewer:</b> {Object.values(d.body.quality.critic.scores).reduce((a, b) => a + b, 0)}/25{d.body.quality.critic.note ? ` · ${d.body.quality.critic.note}` : ""}</p> : null}
+                                </div>
+                              ) : <p className="mt-1 text-muted">Older draft, made before the quality checks. Look closely, or reject it.</p>}
                               <details><summary className="cursor-pointer text-accent underline">Check the answers</summary>
                                 {d.body.play?.problem ? <p className="mt-1">{d.body.play.problem}</p> : null}
                                 {d.body.play?.parts ? <p className="mt-1">{d.body.play.parts.map((p) => p.t).join(" ")}</p> : null}

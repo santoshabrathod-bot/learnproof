@@ -1,7 +1,7 @@
 // Deterministic checks for workout content, including content written by a model.
 // Pure, so it is unit tested. A draft that fails any check is never stored.
 
-export const GEN_PROMPT_VERSION = "gen-v1";
+export const GEN_PROMPT_VERSION = "gen-v2";
 
 type Json = Record<string, unknown>;
 export type Draft = {
