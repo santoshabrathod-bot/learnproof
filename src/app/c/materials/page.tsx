@@ -6,8 +6,17 @@ import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/auth";
 import { getAttachments } from "@/lib/attachments";
 import { AttachmentList, AttachmentPicker, CreateWithFiles } from "@/components/attachments";
+import { DraftMaker } from "@/components/material-drafts";
+import { decideMaterialDraft } from "@/app/actions/material-drafts";
+import { FORMATS } from "@/lib/workout-formats";
+
+type Draft = { id: string; material_id: string; template: string; parameter: string; difficulty: string; title: string; status: string; note: string | null; body: { play?: { problem?: string; parts?: { t: string }[] }; expected_answer?: string }; rubric: { steps?: { id: string; text: string; marks: number; answer?: { type?: string; correct?: unknown; options?: { id: string; text: string }[] } }[] } };
+const stepAnswer = (a: NonNullable<NonNullable<Draft["rubric"]["steps"]>[number]["answer"]>) =>
+  a.options ? a.options.filter((o) => String(a.correct) === o.id).map((o) => o.text).join(", ") || "see options" : Array.isArray(a.correct) ? a.correct.join(", ") : String(a.correct ?? "");
 
 export const metadata: Metadata = { title: "Study material" };
+// AI drafting runs as one request per format; allow it time to answer.
+export const maxDuration = 60;
 
 type Item = { id: string; source: string; title: string; class_level: number; status: string; mine: boolean; author: string; excerpt: string };
 const SOURCE: Record<string, string> = { school: "School", tuition: "Tuition centre", platform: "LearnProof team" };
@@ -25,6 +34,10 @@ export default async function Materials() {
   const { data } = await supabase.rpc("materials_for_centre", { p_institution: mem.institutions.id });
   const items = (data as Item[] | null) ?? [];
   const files = await getAttachments(supabase, "material", items.map((i) => i.id));
+  const { data: dd } = await supabase.rpc("material_drafts_for", { p_materials: items.map((i) => i.id) });
+  const drafts = (dd as Draft[] | null) ?? [];
+  const { data: inst } = await supabase.from("institutions").select("ai_material_ok").eq("id", mem.institutions.id).maybeSingle();
+  const aiOn = Boolean(inst?.ai_material_ok);
   return (
     <>
       <p className="mb-2 text-sm"><Link href="/c" className="text-accent underline">← Centre</Link></p>
@@ -49,8 +62,43 @@ export default async function Materials() {
                   <p className="font-medium">{i.title} <span className="text-xs font-normal text-muted">Class {i.class_level} · {SOURCE[i.source]}</span></p>
                   <p className="text-xs text-muted">{STATUS[i.status] ?? i.status} · {i.author}</p>
                   {i.excerpt ? <p className="text-xs">{i.excerpt}…</p> : null}
-                  <AttachmentList files={files[i.id] ?? []} revalidate="/c/materials" />
+                  <AttachmentList files={files[i.id] ?? []} revalidate="/c/materials" reader aiOn={aiOn} />
                   {(i.source === "platform" ? false : isOwner || (i.mine && i.status === "draft")) ? <AttachmentPicker kind="material" parent={i.id} /> : null}
+                  {i.source !== "platform" ? (
+                    <DraftMaker
+                      materialId={i.id}
+                      blocked={i.status !== "approved" ? "Practice drafts open up once this material is approved." : !aiOn ? (isOwner ? "Switch outside AI on in the Centre page (\"Outside AI for your material\"), then this button works." : "The centre owner needs to switch outside AI on first.") : undefined}
+                    />
+                  ) : null}
+                  {drafts.filter((d) => d.material_id === i.id).length > 0 ? (
+                    <details className="mt-2 rounded-lg border border-line p-2" open>
+                      <summary className="cursor-pointer text-xs font-semibold">Practice drafts ({drafts.filter((d) => d.material_id === i.id).length})</summary>
+                      <ul className="mt-2 space-y-2">
+                        {drafts.filter((d) => d.material_id === i.id).map((d) => {
+                          const f = FORMATS.find((x) => x.code === d.template);
+                          return (
+                            <li key={d.id} className="text-xs">
+                              <p className="font-medium">{d.title} <span className="font-normal text-muted">· {f?.name} trains {f?.skill} {f?.skillName} · {d.status === "draft" ? "waiting for review" : d.status === "approved" ? "approved" : "rejected"}</span></p>
+                              <details><summary className="cursor-pointer text-accent underline">Check the answers</summary>
+                                {d.body.play?.problem ? <p className="mt-1">{d.body.play.problem}</p> : null}
+                                {d.body.play?.parts ? <p className="mt-1">{d.body.play.parts.map((p) => p.t).join(" ")}</p> : null}
+                                <ol className="mt-1 list-decimal pl-4">
+                                  {(d.rubric.steps ?? []).map((st) => <li key={st.id}>{st.text}{st.answer ? <> → <b>{stepAnswer(st.answer)}</b></> : null}</li>)}
+                                </ol>
+                              </details>
+                              {isOwner && d.status === "draft" ? (
+                                <div className="mt-1 flex gap-2">
+                                  <form action={decideMaterialDraft}><input type="hidden" name="draftId" value={d.id} /><input type="hidden" name="decision" value="approve" /><Button type="submit">Approve</Button></form>
+                                  <form action={decideMaterialDraft}><input type="hidden" name="draftId" value={d.id} /><input type="hidden" name="decision" value="reject" /><Button type="submit" variant="secondary">Reject</Button></form>
+                                </div>
+                              ) : null}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      <p className="mt-2 text-xs text-muted">Drafts are written by AI from this material and wait for the owner to check them. Approved drafts are kept for your centre; they are not yet shown to students.</p>
+                    </details>
+                  ) : null}
                   <div className="mt-1 flex flex-wrap gap-2">
                     {i.mine && i.status === "draft" ? (
                       <form action={submitMaterial}><input type="hidden" name="materialId" value={i.id} /><Button type="submit" variant="secondary">Send for review</Button></form>

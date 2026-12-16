@@ -9,8 +9,10 @@ export const ATTACH_TYPES = [
 ];
 export const ATTACH_ACCEPT = ".pdf,.docx,.txt,.png,.jpg,.jpeg";
 export const ATTACH_MAX_BYTES = 10 * 1024 * 1024;
+export const SCAN_MAX_PAGES = 30; // pages read per scanned PDF in one run
+export const SCAN_PAGES_PER_CALL = 2;
 
-export type AttachedFile = { id: string; parent: string; name: string; mime: string; size: number; path: string; can_remove: boolean; url: string | null };
+export type AttachedFile = { id: string; parent: string; name: string; mime: string; size: number; path: string; can_remove: boolean; text_chars: number; url: string | null };
 
 // Files the caller may open, each with a link that works for an hour. The database decides which files come back.
 export async function getAttachments(supabase: SupabaseClient, kind: "material" | "paper", parents: string[]): Promise<Record<string, AttachedFile[]>> {
