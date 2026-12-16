@@ -19,3 +19,13 @@ export async function getStudentNotes(studentId: string): Promise<StudentNote[]>
   const { data } = await supabase.rpc("teacher_notes_for_student", { p_student: studentId });
   return (data as StudentNote[] | null) ?? [];
 }
+
+export type ParentPaper = {
+  paper: string; centre: string; when: string; marks: number; out_of: number;
+  questions: { position: number; prompt: string; marks: number; max: number; solution: string | null }[];
+};
+export async function getParentPapers(studentId: string): Promise<ParentPaper[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("papers_for_parent", { p_student: studentId });
+  return (data as ParentPaper[] | null) ?? [];
+}
