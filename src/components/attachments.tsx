@@ -3,8 +3,8 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { extractAttachmentText, registerAttachment, removeAttachment } from "@/app/actions/attachments";
-import { ATTACH_ACCEPT, ATTACH_MAX_BYTES, ATTACH_TYPES, type AttachedFile } from "@/lib/attachments";
+import { extractAttachmentText, getAttachmentText, readScanChunk, registerAttachment, removeAttachment, saveAttachmentText } from "@/app/actions/attachments";
+import { ATTACH_ACCEPT, ATTACH_MAX_BYTES, ATTACH_TYPES, SCAN_MAX_PAGES, SCAN_PAGES_PER_CALL, type AttachedFile } from "@/lib/attachments";
 
 const mb = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
@@ -20,7 +20,7 @@ async function uploadOne(kind: "material" | "paper", parent: string, file: File)
   }
   if (kind !== "material") return null;
   const read = await extractAttachmentText(reg.id, reg.path, file.type);
-  return read.ok || file.type.startsWith("image/") ? null : `${file.name} is attached. ${read.note}`;
+  return read.ok ? null : `${file.name} is attached. ${read.note}`;
 }
 
 // A create form with a file chooser: saves the material or paper first, then uploads the chosen files to it.
@@ -95,7 +95,65 @@ export function AttachmentPicker({ kind, parent }: { kind: "material" | "paper";
   );
 }
 
-export function AttachmentList({ files, revalidate }: { files: AttachedFile[]; revalidate: string }) {
+// Reads a scanned PDF or photo with AI, page group by page group, then shows the text for the owner to correct and save.
+function TextReader({ file, aiOn }: { file: AttachedFile; aiOn: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [text, setText] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const canRead = file.mime === "application/pdf" || file.mime.startsWith("image/");
+
+  async function open() {
+    setText(await getAttachmentText(file.id));
+  }
+  async function read() {
+    setBusy(true);
+    setMsg(null);
+    let all = "";
+    let from = 1;
+    let pages = 1;
+    for (;;) {
+      setMsg(`Reading pages ${from} to ${Math.min(from + SCAN_PAGES_PER_CALL - 1, pages === 1 && from === 1 ? SCAN_PAGES_PER_CALL : pages)}…`);
+      const r = await readScanChunk(file.id, from);
+      if (!r.ok) { setMsg(r.message ?? "Could not read the file."); break; }
+      all += (all ? "\n\n" : "") + r.text.trim();
+      pages = r.pages;
+      from += SCAN_PAGES_PER_CALL;
+      if (from > Math.min(pages, SCAN_MAX_PAGES)) {
+        setText(all);
+        setMsg(`Read ${Math.min(pages, SCAN_MAX_PAGES)} of ${pages} page${pages === 1 ? "" : "s"}. Check the text below, correct anything wrong, then save.${pages > SCAN_MAX_PAGES ? ` Only the first ${SCAN_MAX_PAGES} pages are read at a time.` : ""}`);
+        break;
+      }
+    }
+    setBusy(false);
+  }
+  async function save() {
+    setBusy(true);
+    const ok = await saveAttachmentText(file.id, text ?? "");
+    setBusy(false);
+    setMsg(ok ? "Saved. This text is what AI drafts will use." : "Could not save.");
+    if (ok) router.refresh();
+  }
+  return (
+    <div className="mt-1 w-full">
+      <div className="flex flex-wrap items-center gap-2">
+        {canRead && aiOn ? <button type="button" disabled={busy} onClick={read} className="text-accent underline">{file.text_chars > 0 ? "Read again with AI" : "Read this scan with AI"}</button> : null}
+        {canRead && !aiOn ? <span className="text-muted">Switch outside AI on (Centre page) to read scans.</span> : null}
+        {file.text_chars > 0 && text === null ? <button type="button" onClick={open} className="text-accent underline">Check the text ({Math.round(file.text_chars / 100) / 10}k characters)</button> : null}
+        {file.text_chars === 0 && canRead ? <span className="text-muted">No text read yet</span> : null}
+      </div>
+      {text !== null ? (
+        <div className="mt-1">
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={10} aria-label={`Text of ${file.name}`} className="w-full rounded-lg border border-line px-2 py-1 text-xs" />
+          <button type="button" disabled={busy} onClick={save} className="mt-1 inline-flex min-h-9 items-center rounded-lg bg-accent px-3 py-1 font-semibold text-white disabled:opacity-60">Save text</button>
+        </div>
+      ) : null}
+      {msg ? <p role="status" className="mt-1 text-muted">{msg}</p> : null}
+    </div>
+  );
+}
+
+export function AttachmentList({ files, revalidate, reader, aiOn }: { files: AttachedFile[]; revalidate: string; reader?: boolean; aiOn?: boolean }) {
   const router = useRouter();
   if (files.length === 0) return null;
   return (
@@ -107,6 +165,7 @@ export function AttachmentList({ files, revalidate }: { files: AttachedFile[]; r
           {f.can_remove ? (
             <button type="button" className="text-red-700 underline" onClick={async () => { await removeAttachment(f.id, f.path, revalidate); router.refresh(); }}>Remove</button>
           ) : null}
+          {reader && f.can_remove ? <TextReader file={f} aiOn={Boolean(aiOn)} /> : null}
         </li>
       ))}
     </ul>

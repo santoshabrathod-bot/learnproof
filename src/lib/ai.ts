@@ -158,3 +158,27 @@ export async function writeSolutions(classLevel: number, questions: { n: number;
   if (found.size === 0) throw new Error("unreadable model reply");
   return found;
 }
+
+// ---------- Scanned files: read the text with the AI's vision ----------
+// Only the pages of one uploaded file are sent, and only if the centre owner switched outside AI on (the database checks and logs it).
+// The text found is shown to the owner for correction before it is used for anything.
+export async function readPagesWithVision(file: { mime: string; base64: string }): Promise<string> {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) throw new Error("not configured");
+  const block = file.mime === "application/pdf"
+    ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: file.base64 } }
+    : { type: "image", source: { type: "base64", media_type: file.mime, data: file.base64 } };
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({
+      model: AI_MODEL,
+      max_tokens: 4000,
+      messages: [{ role: "user", content: [block, { type: "text", text: "Copy out all the text on these pages exactly as written, in reading order, as plain text. Write maths in plain characters (for example 3/4 x 2/5). Where there is a diagram or picture, write [diagram: a few words saying what it shows]. Do not summarise, explain or add anything. If a page has no text, write [blank page]." }] }],
+    }),
+    signal: AbortSignal.timeout(90_000),
+  });
+  if (!res.ok) throw new Error(`model request failed (${res.status})`);
+  const body = (await res.json()) as { content?: { type: string; text?: string }[] };
+  return body.content?.find((c) => c.type === "text")?.text ?? "";
+}

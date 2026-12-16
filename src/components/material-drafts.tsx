@@ -21,8 +21,9 @@ export function DraftMaker({ materialId, blocked }: { materialId: string; blocke
       setLog((l) => [...l.filter((x) => !x.startsWith("…")), `… ${f.name} (${f.skill})`]);
       const r = await generateMaterialDraft(materialId, f.code, "foundation");
       if (r.ok) ok++;
-      setLog((l) => [...l.filter((x) => !x.startsWith("…")), `${r.ok ? "✓" : "✗"} ${f.name}: ${r.ok ? "draft saved" : r.message}`]);
-      if (!r.ok && /switched off|approved|no readable|key/i.test(r.message)) break;
+      const why = r.message.includes("no readable text") ? 'This material has no text yet. Under its file, press "Read this scan with AI", check the text, then try again.' : r.message;
+      setLog((l) => [...l.filter((x) => !x.startsWith("…")), `${r.ok ? "✓" : "✗"} ${f.name}: ${r.ok ? "draft saved" : why}`]);
+      if (!r.ok && /switched off|approved|no readable|key|Use "Read|Read this scan/i.test(r.message)) break;
     }
     setLog((l) => [...l, `${ok} of ${FORMATS.length} drafts passed the checks and wait for review.`]);
     setBusy(false);

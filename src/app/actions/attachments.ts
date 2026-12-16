@@ -3,6 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { extractPdfText } from "@/lib/pdf-text";
+import { pdfPageCount, pdfSlice } from "@/lib/pdf-pages";
+import { readPagesWithVision } from "@/lib/ai";
+import { SCAN_MAX_PAGES, SCAN_PAGES_PER_CALL } from "@/lib/attachments";
 
 type Kind = "material" | "paper";
 
@@ -24,7 +27,8 @@ export async function removeAttachment(id: string, path: string, revalidate: str
 
 // After an upload: read the words out of a PDF or text file so the AI drafting step can use them. Done here, nothing leaves the site.
 export async function extractAttachmentText(id: string, path: string, mime: string): Promise<{ ok: boolean; note: string }> {
-  if (mime !== "application/pdf" && mime !== "text/plain") return { ok: false, note: "Word and image files are kept for your team, but their text is not read. Paste the key notes into the material." };
+  if (mime.startsWith("image/")) return { ok: false, note: "Use Read this scan with AI under the file to turn the photo into text." };
+  if (mime !== "application/pdf" && mime !== "text/plain") return { ok: false, note: "Word files are kept for your team but their text is not read. Paste the key notes into the material." };
   const supabase = await createClient();
   const { data, error } = await supabase.storage.from("centre-files").download(path);
   if (error || !data) return { ok: false, note: "Could not read the file." };
@@ -35,7 +39,7 @@ export async function extractAttachmentText(id: string, path: string, mime: stri
   } catch {
     return { ok: false, note: "Could not read the words in this file." };
   }
-  if (text.trim().length < 40) return { ok: false, note: "This PDF has no readable text (it may be a scan). Paste the key notes into the material." };
+  if (text.trim().length < 40) return { ok: false, note: "This PDF is a scan. Use Read this scan with AI under the file to turn it into text." };
   const { error: e2 } = await supabase.rpc("attachment_set_text", { p_id: id, p_text: text });
   return e2 ? { ok: false, note: "Could not save the text." } : { ok: true, note: `Read ${Math.round(text.length / 1000) || 1}k characters of text.` };
 }
@@ -54,4 +58,45 @@ export async function readMaterialFiles(materialId: string): Promise<{ read: num
     else note = r.note;
   }
   return { read, note };
+}
+
+
+// Reads a few pages of a scanned PDF (or one photo) with the AI. The database checks the caller and the centre's AI switch
+// and logs the send. Returns the text of those pages and the total page count.
+export async function readScanChunk(id: string, from: number): Promise<{ ok: boolean; text: string; pages: number; message?: string }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("attachment_ai_read", { p_id: id });
+  if (error || !data) {
+    return { ok: false, text: "", pages: 0, message: error?.message && !error.message.includes("not allowed") ? error.message : "You cannot read this file with AI." };
+  }
+  const f = data as { path: string; mime: string };
+  const { data: blob, error: e2 } = await supabase.storage.from("centre-files").download(f.path);
+  if (e2 || !blob) return { ok: false, text: "", pages: 0, message: "Could not open the file." };
+  let bytes: Uint8Array = new Uint8Array(await blob.arrayBuffer());
+  let pages = 1;
+  try {
+    if (f.mime === "application/pdf") {
+      pages = await pdfPageCount(bytes);
+      bytes = await pdfSlice(bytes, from, Math.min(from + SCAN_PAGES_PER_CALL - 1, SCAN_MAX_PAGES));
+    } else if (f.mime !== "image/png" && f.mime !== "image/jpeg") {
+      return { ok: false, text: "", pages: 0, message: "Only PDFs and photos can be read this way." };
+    }
+    const text = await readPagesWithVision({ mime: f.mime, base64: Buffer.from(bytes).toString("base64") });
+    return { ok: true, text, pages };
+  } catch {
+    return { ok: false, text: "", pages, message: "The AI could not read these pages. Please try again." };
+  }
+}
+
+export async function getAttachmentText(id: string): Promise<string> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("attachment_text_get", { p_id: id });
+  return (data as string | null) ?? "";
+}
+
+export async function saveAttachmentText(id: string, text: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("attachment_set_text", { p_id: id, p_text: text });
+  revalidatePath("/c/materials");
+  return !error;
 }

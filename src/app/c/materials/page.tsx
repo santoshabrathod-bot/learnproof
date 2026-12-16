@@ -62,7 +62,7 @@ export default async function Materials() {
                   <p className="font-medium">{i.title} <span className="text-xs font-normal text-muted">Class {i.class_level} · {SOURCE[i.source]}</span></p>
                   <p className="text-xs text-muted">{STATUS[i.status] ?? i.status} · {i.author}</p>
                   {i.excerpt ? <p className="text-xs">{i.excerpt}…</p> : null}
-                  <AttachmentList files={files[i.id] ?? []} revalidate="/c/materials" />
+                  <AttachmentList files={files[i.id] ?? []} revalidate="/c/materials" reader aiOn={aiOn} />
                   {(i.source === "platform" ? false : isOwner || (i.mine && i.status === "draft")) ? <AttachmentPicker kind="material" parent={i.id} /> : null}
                   {i.source !== "platform" ? (
                     <DraftMaker
