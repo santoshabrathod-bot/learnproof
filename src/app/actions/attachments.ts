@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { extractPdfText } from "@/lib/pdf-text";
 
 type Kind = "material" | "paper";
 
@@ -19,4 +20,22 @@ export async function removeAttachment(id: string, path: string, revalidate: str
   await supabase.storage.from("centre-files").remove([path]);
   await supabase.rpc("attachment_remove", { p_id: id });
   revalidatePath(revalidate);
+}
+
+// After an upload: read the words out of a PDF or text file so the AI drafting step can use them. Done here, nothing leaves the site.
+export async function extractAttachmentText(id: string, path: string, mime: string): Promise<{ ok: boolean; note: string }> {
+  if (mime !== "application/pdf" && mime !== "text/plain") return { ok: false, note: "Word and image files are kept for your team, but their text is not read. Paste the key notes into the material." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.storage.from("centre-files").download(path);
+  if (error || !data) return { ok: false, note: "Could not read the file." };
+  let text = "";
+  try {
+    const bytes = new Uint8Array(await data.arrayBuffer());
+    text = mime === "text/plain" ? new TextDecoder().decode(bytes) : await extractPdfText(bytes);
+  } catch {
+    return { ok: false, note: "Could not read the words in this file." };
+  }
+  if (text.trim().length < 40) return { ok: false, note: "This PDF has no readable text (it may be a scan). Paste the key notes into the material." };
+  const { error: e2 } = await supabase.rpc("attachment_set_text", { p_id: id, p_text: text });
+  return e2 ? { ok: false, note: "Could not save the text." } : { ok: true, note: `Read ${Math.round(text.length / 1000) || 1}k characters of text.` };
 }

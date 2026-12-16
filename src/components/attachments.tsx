@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { registerAttachment, removeAttachment } from "@/app/actions/attachments";
+import { extractAttachmentText, registerAttachment, removeAttachment } from "@/app/actions/attachments";
 import { ATTACH_ACCEPT, ATTACH_MAX_BYTES, ATTACH_TYPES, type AttachedFile } from "@/lib/attachments";
 
 const mb = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -18,7 +18,9 @@ async function uploadOne(kind: "material" | "paper", parent: string, file: File)
     await removeAttachment(reg.id, reg.path, "/c");
     return `${file.name}: the upload did not finish. Please try again.`;
   }
-  return null;
+  if (kind !== "material") return null;
+  const read = await extractAttachmentText(reg.id, reg.path, file.type);
+  return read.ok || file.type.startsWith("image/") ? null : `${file.name} is attached. ${read.note}`;
 }
 
 // A create form with a file chooser: saves the material or paper first, then uploads the chosen files to it.
@@ -48,7 +50,7 @@ export function CreateWithFiles({ kind, action, children, buttonLabel }: {
     for (const f of files) { const err = await uploadOne(kind, id, f); if (err) problems.push(err); }
     setBusy(false);
     form.reset();
-    setMsg(problems.length ? `Saved. Some files were not attached: ${problems.join(" ")}` : files.length ? `Saved with ${files.length} file${files.length === 1 ? "" : "s"}.` : "Saved.");
+    setMsg(problems.length ? `Saved. ${problems.join(" ")}` : files.length ? `Saved with ${files.length} file${files.length === 1 ? "" : "s"}.` : "Saved.");
     router.refresh();
   }
   return (
@@ -73,20 +75,11 @@ export function AttachmentPicker({ kind, parent }: { kind: "material" | "paper";
   async function pick(file: File | undefined) {
     if (!file) return;
     setMsg(null);
-    if (!ATTACH_TYPES.includes(file.type)) return setMsg("Use a PDF, Word (.docx), text, PNG or JPG file.");
-    if (file.size > ATTACH_MAX_BYTES) return setMsg("Files can be up to 10 MB.");
     setBusy(true);
-    const reg = await registerAttachment(kind, parent, file.name, file.type, file.size);
-    if (!reg.ok) { setBusy(false); return setMsg(reg.error); }
-    const supabase = createClient();
-    const { error } = await supabase.storage.from("centre-files").upload(reg.path, file, { contentType: file.type, upsert: false });
-    if (error) {
-      await removeAttachment(reg.id, reg.path, "/c");
-      setBusy(false);
-      return setMsg("The upload did not finish. Please try again.");
-    }
+    const problem = await uploadOne(kind, parent, file);
     setBusy(false);
     if (input.current) input.current.value = "";
+    if (problem) setMsg(problem);
     router.refresh();
   }
 

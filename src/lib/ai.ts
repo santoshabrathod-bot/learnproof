@@ -106,6 +106,32 @@ export async function writeContentDraft(r: DraftRequest): Promise<{ text: string
   return { text, model: AI_MODEL };
 }
 
+// Draft one practice item from a centre's approved material. Only the material text, the class and the format are sent:
+// no names, no marks, no child's answer. Allowed only when the centre owner switched outside AI on (the database checks).
+export async function writeMaterialDraft(r: { template: string; classLevel: number; title: string; material: string; difficulty: string }): Promise<{ text: string; model: string }> {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) throw new Error("not configured");
+  const shape = SHAPES[r.template];
+  if (!shape) throw new Error("unknown template");
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({
+      model: AI_MODEL,
+      max_tokens: 3000,
+      system:
+        "You write one short practice item for a CBSE school student from the teaching material given, for a teacher to review. Use only facts that the material states. Every answer must be correct and checkable from the material. Keep language simple and kind; never mention scores or grades. Reply with a single JSON object and nothing else, with these keys: title, expected_answer, play, steps, hint_ladder. Every step needs id (lowercase letters, digits or underscore), text, marks, answer. Answer feedback is {\"right\":\"..\",\"wrong\":\"..\",\"reveal\":\"..\"} unless the options carry their own feedback. If the material is not about numbers, use an mcq step (2 to 4 options, a correct option id, feedback) wherever the format below shows a fraction step, except in sniper_mode and brain_dump. Format rules: " + shape,
+      messages: [{ role: "user", content: JSON.stringify({ class: r.classLevel, title: r.title, difficulty: r.difficulty, format: r.template, material: r.material.slice(0, 12000) }) }],
+    }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) throw new Error(`model request failed (${res.status})`);
+  const body = (await res.json()) as { content?: { type: string; text?: string }[] };
+  const text = body.content?.find((c) => c.type === "text")?.text ?? "";
+  if (!text) throw new Error("empty model reply");
+  return { text, model: AI_MODEL };
+}
+
 // ---------- Papers: draft solved answers ----------
 // Only the wording of a centre's own questions is sent, and only if the owner switched outside AI on.
 // Never a name, a mark or a child's answer. The reply is a draft: a teacher reviews it before a parent sees it.
