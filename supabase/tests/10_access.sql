@@ -120,6 +120,11 @@ set role authenticated;
 select t.ok(public.redeem_teacher_invite(:'tcode') = :'inst', 'teacher joins with invite');
 select t.fails(format($$select public.create_institution_invite(%L, 'teacher')$$, :'inst'), 'teacher cannot invite teachers');
 reset role;
+-- Since Phase A the owner assigns a teacher to the batch before the teacher sees its students.
+select set_config('request.jwt.claim.sub', :'owner', false);
+set role authenticated;
+select public.assign_batch_teacher(:'batch', :'teacher');
+reset role;
 
 select set_config('request.jwt.claim.sub', :'kid', false);
 set role authenticated;

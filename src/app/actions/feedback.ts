@@ -20,6 +20,13 @@ export async function generateFeedback(_: ActionState, formData: FormData): Prom
   if (!profile) redirect("/login");
   if (!aiConfigured()) return { error: "Written feedback is not switched on yet." };
 
+  // The parent's choice is checked before anything is sent to the AI.
+  const supabase = await createClient();
+  const { data: allowed } = await supabase.rpc("ai_allowed_for_assessment", { p_assessment: parsed.data.assessmentId });
+  if (allowed !== true) {
+    return { error: "Written feedback is switched off for this child. A parent can switch it on under Privacy choices." };
+  }
+
   const review = await getReview(parsed.data.assessmentId);
   if (!review) return { error: "This report has no question review to explain." };
   if (await getFeedback(parsed.data.assessmentId)) return { error: "Feedback has already been written for this report." };
@@ -35,7 +42,6 @@ export async function generateFeedback(_: ActionState, formData: FormData): Prom
     console.error("feedback generation failed:", why);
     return { error: `We could not write the feedback just now (${why}). Please try again in a few minutes.` };
   }
-  const supabase = await createClient();
   const { error } = await supabase.rpc("save_review_feedback", {
     p_assessment: parsed.data.assessmentId,
     p_items: items,

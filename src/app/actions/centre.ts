@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { batchSchema, centreSchema, codeSchema } from "@/lib/validation";
 import type { ActionState } from "./types";
@@ -103,4 +104,65 @@ export async function createInvite(
         ? "Give this code to your teacher. It works once."
         : "Give this code to parents. Each parent enters it to enrol their child and agree to share results.",
   };
+}
+
+const profileSchema = z.object({
+  institutionId: z.string().uuid(),
+  name: z.string().trim().min(2, "Enter the name").max(120),
+  city: z.string().trim().max(80).optional().default(""),
+  kind: z.enum(["school", "tuition_centre"]),
+  tagline: z.string().trim().max(120, "Keep it under 120 characters").optional().default(""),
+  accent: z
+    .string()
+    .trim()
+    .regex(/^(#[0-9a-fA-F]{6})?$/, "Use a colour like #0D9488")
+    .optional()
+    .default(""),
+});
+
+// Only the owner can change the profile; the database function checks that again.
+export async function updateCentreProfile(_: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = profileSchema.safeParse({
+    institutionId: formData.get("institutionId"),
+    name: formData.get("name"),
+    city: formData.get("city") ?? "",
+    kind: formData.get("kind"),
+    tagline: formData.get("tagline") ?? "",
+    accent: formData.get("accent") ?? "",
+  });
+  if (!parsed.success) {
+    const fe: Record<string, string> = {};
+    for (const i of parsed.error.issues) fe[String(i.path[0])] ??= i.message;
+    return { error: "Please fix the highlighted fields.", fieldErrors: fe };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("update_institution_profile", {
+    p_institution: parsed.data.institutionId,
+    p_name: parsed.data.name,
+    p_city: parsed.data.city,
+    p_kind: parsed.data.kind,
+    p_tagline: parsed.data.tagline,
+    p_accent: parsed.data.accent,
+  });
+  if (error) return { error: "Only the owner can change this, or the values are not valid." };
+  revalidatePath("/c");
+  return { ok: true, message: "Saved." };
+}
+
+export async function assignBatchTeacher(formData: FormData) {
+  const batch = String(formData.get("batchId") ?? "");
+  const profile = String(formData.get("profileId") ?? "");
+  if (!batch || !profile) return;
+  const supabase = await createClient();
+  await supabase.rpc("assign_batch_teacher", { p_batch: batch, p_profile: profile });
+  revalidatePath("/c");
+}
+
+export async function removeBatchTeacher(formData: FormData) {
+  const batch = String(formData.get("batchId") ?? "");
+  const profile = String(formData.get("profileId") ?? "");
+  if (!batch || !profile) return;
+  const supabase = await createClient();
+  await supabase.rpc("unassign_batch_teacher", { p_batch: batch, p_profile: profile });
+  revalidatePath("/c");
 }

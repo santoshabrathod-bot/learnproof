@@ -18,6 +18,7 @@ import {
   createCentre,
   createInvite,
   joinCentre,
+  updateCentreProfile,
 } from "@/app/actions/centre";
 import { registerTopic } from "@/app/actions/topics";
 import { initialState, type ActionState } from "@/app/actions/types";
@@ -908,6 +909,58 @@ export function TopicForm({
       ) : null}
       <Button type="submit" disabled={pending || !chapter || (!!student && level !== student.classLevel && !confirmed)}>
         {pending ? "Saving…" : "Register topic"}
+      </Button>
+    </form>
+  );
+}
+
+export function CentreProfileForm({
+  centre,
+}: {
+  centre: { id: string; name: string; city: string | null; kind: string; tagline: string | null; accent_color: string | null };
+}) {
+  const [state, action, pending] = useActionState(updateCentreProfile, initialState);
+  const [accent, setAccent] = useState(centre.accent_color ?? "#0D9488");
+  return (
+    <form action={action} className="space-y-3" noValidate>
+      <input type="hidden" name="institutionId" value={centre.id} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Name" name="name" error={err(state, "name")}>
+          <input id="name" name="name" defaultValue={centre.name} className={inputClass} />
+        </Field>
+        <Field label="City" name="city">
+          <input id="city" name="city" defaultValue={centre.city ?? ""} className={inputClass} />
+        </Field>
+        <Field label="Type" name="kind">
+          <select id="kind" name="kind" defaultValue={centre.kind} className={inputClass}>
+            <option value="tuition_centre">Tuition centre</option>
+            <option value="school">School</option>
+          </select>
+        </Field>
+        <Field label="Brand colour" name="accent" error={err(state, "accent")}>
+          <div className="flex items-center gap-2">
+            <input
+              id="accent"
+              name="accent"
+              value={accent}
+              onChange={(e) => setAccent(e.target.value)}
+              placeholder="#0D9488"
+              className={inputClass}
+            />
+            <span
+              aria-hidden
+              className="h-9 w-9 shrink-0 rounded-lg border border-line"
+              style={{ background: /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : "transparent" }}
+            />
+          </div>
+        </Field>
+      </div>
+      <Field label="Tagline (shown under the name)" name="tagline" error={err(state, "tagline")}>
+        <input id="tagline" name="tagline" defaultValue={centre.tagline ?? ""} maxLength={120} className={inputClass} />
+      </Field>
+      <Result state={state} />
+      <Button type="submit" variant="secondary" disabled={pending}>
+        {pending ? "Saving…" : "Save profile"}
       </Button>
     </form>
   );
