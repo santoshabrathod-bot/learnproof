@@ -17,6 +17,8 @@ import { WorkoutList } from "@/components/workout-list";
 import { PracticeDigest } from "@/components/practice-digest";
 import { BadgeRow, SprintCard } from "@/components/sprint-card";
 import { getRewards } from "@/lib/rewards";
+import { getParentMessages } from "@/lib/centre-messages";
+import { ParentMessages } from "@/components/centre-messages";
 import { ParentRewards } from "@/components/rewards-card";
 import { getAvailableWorkouts, getAwards, getDigest, getRecommendedWorkouts, getSprint } from "@/lib/workout";
 import { getAssessableTopics, getCogReadyTopics, getCogResults, getOpenAssessments, getOpenCog, getResults } from "@/lib/assessment";
@@ -58,7 +60,7 @@ export default async function ChildPage({
   ]);
   const siblings = await getSiblingTopics(topics.map((t) => t.topic_id));
   const checkIds = [...topics.map((t) => t.topic_id), ...siblings.map((t) => t.id)];
-  const [dash, assessable, open, results, cogReady, cogOpen, cogResults, workouts, recommended, sprint, awards, digest, rewards] = await Promise.all([
+  const [dash, assessable, open, results, cogReady, cogOpen, cogResults, workouts, recommended, sprint, awards, digest, rewards, messages] = await Promise.all([
     getDashboardData(id),
     getAssessableTopics(checkIds),
     getOpenAssessments(id),
@@ -72,6 +74,7 @@ export default async function ChildPage({
     getAwards(id),
     getDigest(id),
     getRewards(id),
+    getParentMessages(id),
   ]);
   const first = recommended[0];
   const insight = buildInsight({
@@ -177,6 +180,9 @@ export default async function ChildPage({
             </details>
           </Card>
         ) : null}
+        <DCard title="Messages from the centre" className="lg:col-span-6">
+          <ParentMessages notes={messages.notes} notices={messages.notices} />
+        </DCard>
         <PrivacyChoices studentId={student.id} policyVersion={policyVersion} className="lg:col-span-6" />
         <Card title="Tuition centre sharing" className="lg:col-span-6">
           {active.length > 0 ? (

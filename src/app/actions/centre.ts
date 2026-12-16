@@ -166,3 +166,33 @@ export async function removeBatchTeacher(formData: FormData) {
   await supabase.rpc("unassign_batch_teacher", { p_batch: batch, p_profile: profile });
   revalidatePath("/c");
 }
+
+// Notice board. The database decides who may post where: owners anywhere, teachers only to their own batches.
+export async function postNotice(formData: FormData) {
+  const inst = String(formData.get("institutionId") ?? "");
+  const batch = String(formData.get("batchId") ?? "") || null;
+  const title = String(formData.get("title") ?? "").trim();
+  const body = String(formData.get("body") ?? "").trim();
+  if (!inst || !title || !body || title.length > 80 || body.length > 500) return;
+  const supabase = await createClient();
+  await supabase.rpc("notice_post", { p_institution: inst, p_batch: batch, p_title: title, p_body: body });
+  revalidatePath("/c");
+}
+
+export async function removeNotice(formData: FormData) {
+  const id = String(formData.get("noticeId") ?? "");
+  if (!id) return;
+  const supabase = await createClient();
+  await supabase.rpc("notice_remove", { p_notice: id });
+  revalidatePath("/c");
+}
+
+// A teacher writes a short note about one child. It goes to the parent first.
+export async function sendTeacherNote(formData: FormData) {
+  const student = String(formData.get("studentId") ?? "");
+  const body = String(formData.get("body") ?? "").trim();
+  if (!student || !body || body.length > 500) return;
+  const supabase = await createClient();
+  await supabase.rpc("teacher_note_add", { p_student: student, p_body: body });
+  revalidatePath("/c");
+}

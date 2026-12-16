@@ -46,6 +46,8 @@ const td = "px-3 py-2 align-top text-sm";
 
 export default async function FrameworkAdmin() {
   const supabase = await createClient();
+  const { data: flagData } = await supabase.rpc("question_flags");
+  const flags = (flagData as { question_id: string; attempts: number; percent_full_marks: number; flag: string }[] | null) ?? [];
   const [params, rules, templates, blueprints, mappings, cfg] = await Promise.all([
     supabase.from("cognitive_parameters").select("code, name, sort_order").order("sort_order").returns<Param[]>(),
     supabase.from("diagnostic_rules").select("code, version, name, meaning, active").order("code").returns<Rule[]>(),
@@ -162,6 +164,19 @@ export default async function FrameworkAdmin() {
           </table>
         </Section>
       ))}
+      <Section title="Question flags">
+        {flags.length === 0 ? (
+          <p className="text-sm text-muted">No flags. A question is flagged only after 30 or more answers, when nearly everyone gets it right or nearly no one does. A flag only asks for a review. It never changes a question.</p>
+        ) : (
+          <ul className="text-sm">
+            {flags.map((f) => (
+              <li key={f.question_id} className="border-b border-line py-1.5">
+                {f.question_id.slice(0, 8)} · {f.flag === "very_easy" ? "very easy" : "very hard"} · {f.percent_full_marks}% got full marks · {f.attempts} answers
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
     </>
   );
 }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Button, Card, EmptyState, PageTitle } from "@/components/ui";
-import { assignBatchTeacher, removeBatchTeacher } from "@/app/actions/centre";
+import { assignBatchTeacher, postNotice, removeBatchTeacher, removeNotice, sendTeacherNote } from "@/app/actions/centre";
 import {
   BatchForm,
   CentreProfileForm,
@@ -65,7 +65,7 @@ export default async function CentreHome() {
   const isOwner = membership.role === "owner";
   const results = await getResults();
   const practice = await getEducatorPractice();
-  const [{ data: batches }, { data: team }, { data: enrolments }, { data: assigned }, { data: activity }] =
+  const [{ data: batches }, { data: team }, { data: enrolments }, { data: assigned }, { data: activity }, { data: noticeData }, { data: sentData }] =
     await Promise.all([
       supabase
         .from("batches")
@@ -97,7 +97,11 @@ export default async function CentreHome() {
       isOwner
         ? supabase.rpc("institution_activity", { p_institution: inst.id, p_limit: 20 })
         : Promise.resolve({ data: null }),
+      supabase.rpc("notices_for_centre", { p_institution: inst.id }),
+      supabase.rpc("teacher_notes_sent", { p_institution: inst.id }),
     ]);
+  const notices = (noticeData as { id: string; title: string; body: string; created_at: string; batch: string | null; mine: boolean }[] | null) ?? [];
+  const sent = (sentData as { id: string; student: string; body: string; created_at: string; seen: boolean }[] | null) ?? [];
   return (
     <>
       <div
@@ -148,6 +152,14 @@ export default async function CentreHome() {
                       "no assessments yet"
                     )}
                   </p>
+                  <details className="mt-1">
+                    <summary className="cursor-pointer text-xs font-medium text-accent">Write a note to the parent</summary>
+                    <form action={sendTeacherNote} className="mt-1 flex flex-col gap-1">
+                      <input type="hidden" name="studentId" value={e.student_id} />
+                      <textarea name="body" required maxLength={500} rows={2} aria-label={`Note about ${e.students?.full_name ?? "student"}`} className="rounded-lg border border-line px-2 py-1 text-sm" placeholder="Practice and effort, in a sentence or two." />
+                      <Button type="submit" variant="secondary">Send to parent</Button>
+                    </form>
+                  </details>
                 </li>
                 );
               })}
@@ -185,6 +197,7 @@ export default async function CentreHome() {
                     {b.class_level ? (
                       <span className="text-muted"> · Class {b.class_level}</span>
                     ) : null}
+                    <p className="text-xs"><Link href={`/c/batches/${b.id}`} className="font-medium text-accent underline">Skill heatmap</Link></p>
                     <p className="text-xs text-muted">
                       Taught by:{" "}
                       {teachers.length === 0
@@ -239,6 +252,39 @@ export default async function CentreHome() {
             batches={batches ?? []}
             isOwner={isOwner}
           />
+        </Card>
+        <Card title="Notice board">
+          <form action={postNotice} className="mb-3 flex flex-col gap-2 text-sm">
+            <input type="hidden" name="institutionId" value={inst.id} />
+            <input name="title" required maxLength={80} placeholder="Title" aria-label="Notice title" className="rounded-lg border border-line px-3 py-2" />
+            <textarea name="body" required maxLength={500} rows={3} placeholder="What parents need to know" aria-label="Notice text" className="rounded-lg border border-line px-3 py-2" />
+            <select name="batchId" aria-label="Who sees it" className="rounded-lg border border-line px-3 py-2">
+              {isOwner ? <option value="">Whole centre</option> : null}
+              {(batches ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+            <Button type="submit">Post notice</Button>
+          </form>
+          {notices.length === 0 ? <p className="text-sm text-muted">No notices yet. Parents see them for their child&apos;s batch. They disappear after 30 days.</p> : (
+            <ul className="divide-y divide-line text-sm">
+              {notices.map((n) => (
+                <li key={n.id} className="flex items-start justify-between gap-2 py-2">
+                  <span><b>{n.title}</b> <span className="text-xs text-muted">· {n.batch ?? "Whole centre"}</span><br />{n.body}</span>
+                  {isOwner || n.mine ? (
+                    <form action={removeNotice}><input type="hidden" name="noticeId" value={n.id} /><Button type="submit" variant="secondary">Remove</Button></form>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card title="Notes you sent">
+          {sent.length === 0 ? <p className="text-sm text-muted">Notes go to the parent first. Keep them about practice and effort, never about ranking. Up to three a day for one child.</p> : (
+            <ul className="divide-y divide-line text-sm">
+              {sent.map((n) => (
+                <li key={n.id} className="py-2"><b>{n.student}</b>: {n.body}<span className="block text-xs text-muted">{n.seen ? "Read by parent" : "Not read yet"}</span></li>
+              ))}
+            </ul>
+          )}
         </Card>
         {isOwner ? (
           <Card title="Centre profile">

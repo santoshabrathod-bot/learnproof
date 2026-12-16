@@ -17,6 +17,8 @@ import { WorkoutList } from "@/components/workout-list";
 import { PracticeDigest } from "@/components/practice-digest";
 import { BadgeRow, SprintCard } from "@/components/sprint-card";
 import { getRewards } from "@/lib/rewards";
+import { getStudentNotes } from "@/lib/centre-messages";
+import { StudentNotes } from "@/components/centre-messages";
 import { RewardsCard } from "@/components/rewards-card";
 import { getAvailableWorkouts, getAwards, getDigest, getRecommendedWorkouts, getSprint } from "@/lib/workout";
 import { getAssessableTopics, getCogReadyTopics, getCogResults, getOpenAssessments, getOpenCog, getResults } from "@/lib/assessment";
@@ -56,7 +58,7 @@ export default async function StudentHome() {
   const topics = await getRegisteredTopics(student.id);
   const siblings = await getSiblingTopics(topics.map((t) => t.topic_id));
   const checkIds = [...topics.map((t) => t.topic_id), ...siblings.map((t) => t.id)];
-  const [dash, assessable, open, results, cogReady, cogOpen, cogResults, workouts, recommended, sprint, awards, digest, rewards] = await Promise.all([
+  const [dash, assessable, open, results, cogReady, cogOpen, cogResults, workouts, recommended, sprint, awards, digest, rewards, notes] = await Promise.all([
     getDashboardData(student.id),
     getAssessableTopics(checkIds),
     getOpenAssessments(student.id),
@@ -70,6 +72,7 @@ export default async function StudentHome() {
     getAwards(student.id),
     getDigest(student.id),
     getRewards(student.id),
+    getStudentNotes(student.id),
   ]);
   const first = recommended[0];
   const insight = buildInsight({
@@ -155,6 +158,11 @@ export default async function StudentHome() {
         <DCard title="Your level" className="lg:col-span-6">
           <RewardsCard summary={rewards.summary} gifts={rewards.gifts} />
         </DCard>
+        {notes.length > 0 ? (
+          <DCard title="Notes from your teacher" className="lg:col-span-6">
+            <StudentNotes notes={notes} />
+          </DCard>
+        ) : null}
         <DCard id="achievements" title="Achievements" className="lg:col-span-6">
           <BadgeRow awards={awards} />
         </DCard>
