@@ -64,8 +64,11 @@ export default async function Materials() {
                   {i.excerpt ? <p className="text-xs">{i.excerpt}…</p> : null}
                   <AttachmentList files={files[i.id] ?? []} revalidate="/c/materials" />
                   {(i.source === "platform" ? false : isOwner || (i.mine && i.status === "draft")) ? <AttachmentPicker kind="material" parent={i.id} /> : null}
-                  {i.status === "approved" && i.source !== "platform" ? (
-                    aiOn ? <DraftMaker materialId={i.id} /> : <p className="mt-1 text-xs text-muted">AI practice drafts are off. {isOwner ? "Switch outside AI on in the Centre page to use them." : "The centre owner can switch outside AI on."}</p>
+                  {i.source !== "platform" ? (
+                    <DraftMaker
+                      materialId={i.id}
+                      blocked={i.status !== "approved" ? "Practice drafts open up once this material is approved." : !aiOn ? (isOwner ? "Switch outside AI on in the Centre page (\"Outside AI for your material\"), then this button works." : "The centre owner needs to switch outside AI on first.") : undefined}
+                    />
                   ) : null}
                   {drafts.filter((d) => d.material_id === i.id).length > 0 ? (
                     <details className="mt-2 rounded-lg border border-line p-2" open>

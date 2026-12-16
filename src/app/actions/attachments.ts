@@ -39,3 +39,19 @@ export async function extractAttachmentText(id: string, path: string, mime: stri
   const { error: e2 } = await supabase.rpc("attachment_set_text", { p_id: id, p_text: text });
   return e2 ? { ok: false, note: "Could not save the text." } : { ok: true, note: `Read ${Math.round(text.length / 1000) || 1}k characters of text.` };
 }
+
+// Reads (or re-reads) the text of every PDF and text file on a material, so older uploads work too.
+export async function readMaterialFiles(materialId: string): Promise<{ read: number; note: string | null }> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("attachments_list", { p_kind: "material", p_parents: [materialId] });
+  const files = (data as { id: string; path: string; mime: string }[] | null) ?? [];
+  let read = 0;
+  let note: string | null = null;
+  for (const f of files) {
+    if (f.mime !== "application/pdf" && f.mime !== "text/plain") continue;
+    const r = await extractAttachmentText(f.id, f.path, f.mime);
+    if (r.ok) read++;
+    else note = r.note;
+  }
+  return { read, note };
+}
