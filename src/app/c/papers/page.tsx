@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Button, Card, PageTitle } from "@/components/ui";
+import { Card, PageTitle } from "@/components/ui";
 import { createPaper } from "@/app/actions/materials";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/auth";
+import { CreateWithFiles } from "@/components/attachments";
 
 export const metadata: Metadata = { title: "Papers" };
 
@@ -26,7 +27,7 @@ export default async function Papers() {
       <PageTitle title="Papers" subtitle="Use your own question paper and mark it your own way. You enter the marks; LearnProof adds the basic analysis." />
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="New paper">
-          <form action={createPaper} className="flex flex-col gap-2 text-sm">
+          <CreateWithFiles kind="paper" action={createPaper} buttonLabel="Create paper">
             <input type="hidden" name="institutionId" value={mem.institutions.id} />
             <input name="title" required minLength={3} maxLength={120} placeholder="Paper title" aria-label="Paper title" className="rounded-lg border border-line px-3 py-2" />
             <div className="flex gap-2">
@@ -39,8 +40,7 @@ export default async function Papers() {
               </select>
             </div>
             <textarea name="questions" required rows={8} aria-label="Questions" placeholder={"One question per line, then | and the marks\nDefine a closed circuit. | 2\nWhy does rubber stop current? | 3"} className="rounded-lg border border-line px-3 py-2" />
-            <Button type="submit">Create paper</Button>
-          </form>
+          </CreateWithFiles>
         </Card>
         <Card title="Your papers">
           {list.length === 0 ? <p className="text-sm text-muted">No papers yet.</p> : (

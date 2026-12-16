@@ -10,10 +10,11 @@ const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 export async function addMaterial(formData: FormData) {
   const inst = s(formData, "institutionId") || null;
   const supabase = await createClient();
-  await supabase.rpc("material_add", {
+  const { data } = await supabase.rpc("material_add", {
     p_institution: inst, p_class: Number(formData.get("classLevel")), p_topic: null, p_title: s(formData, "title"), p_body: s(formData, "body"),
   });
   revalidatePath("/c/materials");
+  return { id: (data as string | null) ?? null };
 }
 export async function submitMaterial(formData: FormData) {
   const supabase = await createClient();
@@ -44,11 +45,12 @@ export async function createPaper(formData: FormData) {
     return { prompt: (i > 0 ? l.slice(0, i) : l).trim(), marks: i > 0 ? Number(l.slice(i + 1)) || 1 : 1 };
   });
   const supabase = await createClient();
-  await supabase.rpc("paper_create", {
+  const { data } = await supabase.rpc("paper_create", {
     p_institution: s(formData, "institutionId"), p_batch: s(formData, "batchId") || null, p_title: s(formData, "title"),
     p_class: Number(formData.get("classLevel")), p_questions: questions,
   });
   revalidatePath("/c/papers");
+  return { id: (data as string | null) ?? null };
 }
 
 export async function enterPaperMarks(formData: FormData) {

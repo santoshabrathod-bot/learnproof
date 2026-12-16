@@ -5,7 +5,7 @@ import { addMaterial, decideMaterial, retireMaterial, submitMaterial } from "@/a
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/auth";
 import { getAttachments } from "@/lib/attachments";
-import { AttachmentList, AttachmentPicker } from "@/components/attachments";
+import { AttachmentList, AttachmentPicker, CreateWithFiles } from "@/components/attachments";
 
 export const metadata: Metadata = { title: "Study material" };
 
@@ -31,16 +31,15 @@ export default async function Materials() {
       <PageTitle title="Study material" subtitle="Notes and syllabus text your centre teaches from. It stays inside your centre. Approved LearnProof material is shared with every centre." />
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="Add material">
-          <form action={addMaterial} className="flex flex-col gap-2 text-sm">
+          <CreateWithFiles kind="material" action={addMaterial} buttonLabel="Save as draft">
             <input type="hidden" name="institutionId" value={mem.institutions.id} />
             <input name="title" required minLength={3} maxLength={120} placeholder="Title" aria-label="Title" className="rounded-lg border border-line px-3 py-2" />
             <select name="classLevel" aria-label="Class" defaultValue="7" className="rounded-lg border border-line px-3 py-2">
               {[5, 6, 7, 8, 9, 10, 11, 12].map((c) => <option key={c} value={c}>Class {c}</option>)}
             </select>
-            <textarea name="body" required minLength={20} maxLength={20000} rows={8} placeholder="Paste the notes or syllabus text (you can attach files after saving)" aria-label="Material text" className="rounded-lg border border-line px-3 py-2" />
-            <Button type="submit">Save as draft</Button>
-          </form>
-          <p className="mt-2 text-xs text-muted">Save first, then attach your syllabus or papers to it from the library. A draft is private to you. Send it for review; {isOwner ? "you approve it as the owner." : "the centre owner approves it."} Nothing is used for questions until it is approved.</p>
+            <textarea name="body" required minLength={20} maxLength={20000} rows={8} placeholder="Paste the notes or syllabus text" aria-label="Material text" className="rounded-lg border border-line px-3 py-2" />
+          </CreateWithFiles>
+          <p className="mt-2 text-xs text-muted">Attach your syllabus or papers above, or add more later from the library. A draft is private to you. Send it for review; {isOwner ? "you approve it as the owner." : "the centre owner approves it."} Nothing is used for questions until it is approved.</p>
         </Card>
         <Card title="Library">
           {items.length === 0 ? <p className="text-sm text-muted">Nothing here yet.</p> : (
