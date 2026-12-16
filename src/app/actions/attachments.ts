@@ -83,8 +83,9 @@ export async function readScanChunk(id: string, from: number): Promise<{ ok: boo
     }
     const text = await readPagesWithVision({ mime: f.mime, base64: Buffer.from(bytes).toString("base64") });
     return { ok: true, text, pages };
-  } catch {
-    return { ok: false, text: "", pages, message: "The AI could not read these pages. Please try again." };
+  } catch (e) {
+    console.error("readScanChunk failed", e instanceof Error ? e.message : e);
+    return { ok: false, text: "", pages, message: e instanceof Error && e.message.startsWith("The AI service") ? e.message : "These pages could not be read. The PDF may be damaged or protected." };
   }
 }
 

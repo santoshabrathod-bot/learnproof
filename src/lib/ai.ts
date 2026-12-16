@@ -178,7 +178,11 @@ export async function readPagesWithVision(file: { mime: string; base64: string }
     }),
     signal: AbortSignal.timeout(90_000),
   });
-  if (!res.ok) throw new Error(`model request failed (${res.status})`);
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => "")).slice(0, 200);
+    console.error("vision read failed", res.status, detail);
+    throw new Error(`The AI service answered with an error (${res.status}).${/credit/i.test(detail) ? " The AI account may be out of credit." : ""}`);
+  }
   const body = (await res.json()) as { content?: { type: string; text?: string }[] };
   return body.content?.find((c) => c.type === "text")?.text ?? "";
 }

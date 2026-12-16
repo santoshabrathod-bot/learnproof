@@ -108,22 +108,31 @@ function TextReader({ file, aiOn }: { file: AttachedFile; aiOn: boolean }) {
   }
   async function read() {
     setBusy(true);
-    setMsg(null);
+    setMsg("Starting…");
     let all = "";
     let from = 1;
-    let pages = 1;
-    for (;;) {
-      setMsg(`Reading pages ${from} to ${Math.min(from + SCAN_PAGES_PER_CALL - 1, pages === 1 && from === 1 ? SCAN_PAGES_PER_CALL : pages)}…`);
-      const r = await readScanChunk(file.id, from);
-      if (!r.ok) { setMsg(r.message ?? "Could not read the file."); break; }
-      all += (all ? "\n\n" : "") + r.text.trim();
-      pages = r.pages;
-      from += SCAN_PAGES_PER_CALL;
-      if (from > Math.min(pages, SCAN_MAX_PAGES)) {
-        setText(all);
-        setMsg(`Read ${Math.min(pages, SCAN_MAX_PAGES)} of ${pages} page${pages === 1 ? "" : "s"}. Check the text below, correct anything wrong, then save.${pages > SCAN_MAX_PAGES ? ` Only the first ${SCAN_MAX_PAGES} pages are read at a time.` : ""}`);
-        break;
+    let pages = 0;
+    try {
+      for (;;) {
+        setMsg(pages ? `Reading pages ${from} to ${Math.min(from + SCAN_PAGES_PER_CALL - 1, pages, SCAN_MAX_PAGES)} of ${pages}…` : "Reading the first pages…");
+        const r = await readScanChunk(file.id, from);
+        if (!r.ok) {
+          if (all) setText(all);
+          setMsg(`${r.message ?? "Could not read the file."}${all ? " The pages read so far are below; you can save them." : ""}`);
+          break;
+        }
+        all += (all ? "\n\n" : "") + r.text.trim();
+        pages = r.pages;
+        from += SCAN_PAGES_PER_CALL;
+        if (from > Math.min(pages, SCAN_MAX_PAGES)) {
+          setText(all);
+          setMsg(`Read ${Math.min(pages, SCAN_MAX_PAGES)} of ${pages} page${pages === 1 ? "" : "s"}. Check the text below, correct anything wrong, then save.${pages > SCAN_MAX_PAGES ? ` Only the first ${SCAN_MAX_PAGES} pages are read at a time.` : ""}`);
+          break;
+        }
       }
+    } catch {
+      if (all) setText(all);
+      setMsg(`The server stopped before it finished (a slow reply).${all ? " The pages read so far are below; you can save them, then press Read again for the rest." : " Please press Read again."}`);
     }
     setBusy(false);
   }
