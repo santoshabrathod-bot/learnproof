@@ -41,7 +41,7 @@ export type WorkoutView = {
   template: string;
   parameter: string;
   unreviewed: boolean;
-  play: { parts?: { t: string; pick?: boolean }[]; problem?: string; units?: string[] };
+  play: { parts?: { t: string; pick?: boolean }[]; problem?: string; units?: string[]; figure?: { svg: string; alt: string; label?: string } };
   steps: WorkoutStep[];
   summary: WorkoutSummary | null;
 };

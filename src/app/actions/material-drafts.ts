@@ -3,9 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { aiConfigured, critiqueDraft, planConcepts, writeMaterialDraft } from "@/lib/ai";
+import type { MaterialFigure } from "@/lib/figures";
+import { cleanSvg } from "@/lib/svg-safe";
 import { duplicateProblems, evidenceProblems, parseCritique, parsePlan, qualityProblems, type Concept, type Critique } from "@/lib/draft-quality";
 import { GEN_PROMPT_VERSION, checkDraft, normalizeDraft, parseDraft } from "@/lib/content-check";
 import { FORMATS } from "@/lib/workout-formats";
+
+async function figuresOf(supabase: Awaited<ReturnType<typeof createClient>>, materialId: string): Promise<MaterialFigure[]> {
+  const { data } = await supabase.rpc("material_figures_for", { p_materials: [materialId] });
+  return (data as MaterialFigure[] | null) ?? [];
+}
 
 // Stage 1: picks the real concepts of the whole material (not just its first pages). Returns them with the concept each format should use.
 export async function planMaterialConcepts(materialId: string): Promise<{ ok: boolean; message: string; concepts?: Concept[]; assignments?: Record<string, number> }> {
@@ -14,9 +21,10 @@ export async function planMaterialConcepts(materialId: string): Promise<{ ok: bo
   const { data, error } = await supabase.rpc("material_for_ai", { p_material: materialId });
   if (error || !data) return { ok: false, message: error?.message && !error.message.includes("not allowed") ? error.message : "You cannot draft from this material." };
   const m = data as { title: string; class_level: number; text: string };
+  const figures = await figuresOf(supabase, materialId);
   let reply;
   try {
-    reply = await planConcepts({ classLevel: m.class_level, title: m.title, material: m.text });
+    reply = await planConcepts({ classLevel: m.class_level, title: m.title, material: m.text, figures: figures.map((f) => ({ id: f.id, label: f.label, caption: f.caption, page: f.page })) });
   } catch {
     return { ok: false, message: "The AI did not answer while choosing the ideas to test. Nothing was saved." };
   }
@@ -29,6 +37,8 @@ export async function planMaterialConcepts(materialId: string): Promise<{ ok: bo
   plan.concepts.forEach((_, i) => { if (good[i]) remap.set(i, remap.size); });
   const assignments: Record<string, number> = {};
   for (const [f, i] of Object.entries(plan.assignments)) if (remap.has(i)) assignments[f] = remap.get(i)!;
+  const known = new Set(figures.map((f) => f.id));
+  for (const k of keep) if (k.figure_ids) k.figure_ids = k.figure_ids.filter((x) => known.has(x));
   return { ok: true, message: `${keep.length} ideas found.`, concepts: keep, assignments };
 }
 
@@ -42,11 +52,15 @@ export async function generateMaterialDraft(materialId: string, template: string
   if (error || !data) return { ok: false, message: error?.message && !error.message.includes("not allowed") ? error.message : "You cannot draft from this material." };
   const m = data as { title: string; class_level: number; text: string };
   const c: Concept | undefined = concept && typeof concept === "object"
-    ? { name: String(concept.name ?? "").slice(0, 160), rule: String(concept.rule ?? "").slice(0, 400), misconception: String(concept.misconception ?? "").slice(0, 400), hook: String(concept.hook ?? "").slice(0, 300), evidence: String(concept.evidence ?? "").slice(0, 700) }
+    ? { name: String(concept.name ?? "").slice(0, 160), rule: String(concept.rule ?? "").slice(0, 400), misconception: String(concept.misconception ?? "").slice(0, 400), hook: String(concept.hook ?? "").slice(0, 300), evidence: String(concept.evidence ?? "").slice(0, 700), figure_ids: Array.isArray(concept.figure_ids) ? concept.figure_ids.map(String).slice(0, 4) : [] }
     : undefined;
+  // Only figures of this material that the owner kept; the concept's own figures first, never more than four.
+  const all = template === "brain_dump" ? [] : await figuresOf(supabase, materialId);
+  const mine = c?.figure_ids ?? [];
+  const offered = [...all.filter((f) => mine.includes(f.id)), ...(mine.length ? [] : all.slice(0, 4))].slice(0, 4);
   let reply: { text: string; model: string };
   try {
-    reply = await writeMaterialDraft({ template, classLevel: m.class_level, title: m.title, material: m.text, difficulty, concept: c, feedback: feedback?.slice(0, 400) });
+    reply = await writeMaterialDraft({ template, classLevel: m.class_level, title: m.title, material: m.text, difficulty, concept: c, figures: offered.map((f) => ({ id: f.id, label: f.label, caption: f.caption })), feedback: feedback?.slice(0, 400) });
   } catch {
     return { ok: false, message: "The AI did not answer. Nothing was saved." };
   }
@@ -54,6 +68,12 @@ export async function generateMaterialDraft(materialId: string, template: string
   if (!parsed) return { ok: false, message: "The reply could not be read. Nothing was saved.", retry: "the reply was not valid JSON" };
   const whyMatters = typeof (parsed as { why_it_matters?: unknown }).why_it_matters === "string" ? String((parsed as { why_it_matters?: unknown }).why_it_matters).slice(0, 240) : "";
   const draft = normalizeDraft(parsed);
+  // Attach the chosen figure (only one that was offered) inside the play section, so it travels with the item.
+  const chosen = offered.find((f) => f.id === String((parsed as { figure_id?: unknown }).figure_id ?? ""));
+  if (chosen) {
+    const svg = cleanSvg(chosen.svg);
+    if (svg && draft.play && typeof draft.play === "object") (draft.play as Record<string, unknown>).figure = { svg, alt: chosen.caption, label: chosen.label };
+  }
   const problems = checkDraft(template, draft);
   if (problems.length > 0) return { ok: false, message: `Did not pass the checks: ${problems.slice(0, 2).join("; ")}`.slice(0, 300), retry: problems.slice(0, 3).join("; ") };
 
@@ -71,7 +91,7 @@ export async function generateMaterialDraft(materialId: string, template: string
   let critique: Critique | null = null;
   if (c) {
     try {
-      critique = parseCritique(await critiqueDraft({ template, classLevel: m.class_level, item: { title: draft.title, play: draft.play, steps: draft.steps, expected_answer: draft.expected_answer }, concept: c }));
+      critique = parseCritique(await critiqueDraft({ template, classLevel: m.class_level, figure: chosen?.caption, item: { title: draft.title, play: { ...(draft.play as Record<string, unknown>), figure: undefined }, steps: draft.steps, expected_answer: draft.expected_answer }, concept: c }));
     } catch {
       return { ok: false, message: "The AI reviewer did not answer. Nothing was saved." };
     }

@@ -13,6 +13,7 @@ export type Concept = {
   misconception: string; // the believable wrong idea a pupil holds
   hook: string; // a real-life situation a 12-year-old knows
   evidence: string; // an exact sentence or two copied from the material that states the rule
+  figure_ids?: string[]; // captured figures of the material that belong with this concept
 };
 
 export type Critique = { scores: Record<string, number>; verdict: "pass" | "fail"; note: string };
@@ -106,6 +107,8 @@ export function qualityProblems(template: string, draft: Draft): string[] {
     const final = steps.find((s) => s.id === "final");
     if (final && obj(final.answer) && final.answer.type === "mcq" && (Array.isArray(final.answer.options) ? final.answer.options.length : 0) < 3) p.push("ladder: the unaided question needs at least three options or a typed answer");
   }
+  const hasFigure = obj(play.figure) && typeof play.figure.svg === "string";
+  if (!hasFigure && /\b(the (figure|diagram|picture|graph|chart|drawing)|shown (above|below)|in (the|this) (figure|diagram|picture)|fig\. ?\d)/i.test(itemText(draft))) p.push("the item points to a picture that is not attached");
   if (!/[a-z]{3,}/i.test(itemText(draft))) p.push("the item has no readable text");
   return p;
 }
@@ -170,9 +173,10 @@ export function parsePlan(text: string): { concepts: Concept[]; assignments: Rec
     raw.forEach((c, i) => {
       if (!obj(c)) return;
       const k: Concept = { name: String(c.name ?? "").trim(), rule: String(c.rule ?? "").trim(), misconception: String(c.misconception ?? "").trim(), hook: String(c.hook ?? "").trim(), evidence: String(c.evidence ?? "").trim() };
+      if (Array.isArray(c.figure_ids)) k.figure_ids = c.figure_ids.map(String).slice(0, 4);
       if (k.name.length >= 5 && k.rule.length >= 10 && k.misconception.length >= 10 && k.evidence.length >= 25) {
         remap.set(i, concepts.length);
-        concepts.push({ ...k, name: k.name.slice(0, 160), rule: k.rule.slice(0, 400), misconception: k.misconception.slice(0, 400), hook: k.hook.slice(0, 300), evidence: k.evidence.slice(0, 700) });
+        concepts.push({ ...k, name: k.name.slice(0, 160), rule: k.rule.slice(0, 400), misconception: k.misconception.slice(0, 400), hook: k.hook.slice(0, 300), evidence: k.evidence.slice(0, 700), ...(k.figure_ids ? { figure_ids: k.figure_ids } : {}) });
       }
     });
     const assignments: Record<string, number> = {};
