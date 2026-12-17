@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { generateMaterialDraft, planMaterialConcepts } from "@/app/actions/material-drafts";
 import { readMaterialFiles } from "@/app/actions/attachments";
 import { FORMATS } from "@/lib/workout-formats";
+import { canHoldFigures, captureFigures, hasCheckedFigures } from "@/components/figures";
+import type { AttachedFile } from "@/lib/attachments";
 
 // Asks for one draft in each of the six formats, one after another, and reports how many passed the automatic checks.
-export function DraftMaker({ materialId, blocked }: { materialId: string; blocked?: string }) {
+export function DraftMaker({ materialId, blocked, files = [], figureCount = 0 }: { materialId: string; blocked?: string; files?: AttachedFile[]; figureCount?: number }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<string[]>([]);
@@ -15,8 +17,19 @@ export function DraftMaker({ materialId, blocked }: { materialId: string; blocke
     setBusy(true);
     setLog([]);
     let ok = 0;
-    const files = await readMaterialFiles(materialId);
-    if (files.note && files.read === 0) setLog([files.note]);
+    const readRes = await readMaterialFiles(materialId);
+    if (readRes.note && readRes.read === 0) setLog([readRes.note]);
+    // Figures first: if this material has PDFs or photos that were never searched for figures, do that now so questions can use them.
+    const toSearch = figureCount === 0 ? files.filter((f) => canHoldFigures(f) && !hasCheckedFigures(f)) : [];
+    if (toSearch.length) {
+      let total = 0;
+      for (const f of toSearch) {
+        const r = await captureFigures(f, (m) => setLog((l) => [...l.filter((x) => !x.startsWith("…")), `… ${m}`]));
+        total += r.found;
+        if (r.stopped && !/first \d+ pages/.test(r.stopped)) { setLog((l) => [...l.filter((x) => !x.startsWith("…")), `✗ Figures: ${r.stopped}`]); break; }
+      }
+      setLog((l) => [...l.filter((x) => !x.startsWith("…")), `${total ? "✓" : "–"} ${total} figure${total === 1 ? "" : "s"} found in your files${total ? " (check them under Figures and diagrams)" : ""}.`]);
+    }
     setLog((l) => [...l, "… Reading the whole material and choosing the ideas worth testing"]);
     const plan = await planMaterialConcepts(materialId);
     setLog((l) => l.filter((x) => !x.startsWith("…")));

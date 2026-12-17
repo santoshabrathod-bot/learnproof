@@ -6,11 +6,14 @@ import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/auth";
 import { getAttachments } from "@/lib/attachments";
 import { AttachmentList, AttachmentPicker, CreateWithFiles } from "@/components/attachments";
+import { svgDataUrl } from "@/lib/svg-safe";
+import { FiguresPanel } from "@/components/figures";
+import type { MaterialFigure } from "@/lib/figures";
 import { DraftMaker } from "@/components/material-drafts";
 import { decideMaterialDraft, publishMaterialDraft } from "@/app/actions/material-drafts";
 import { FORMATS } from "@/lib/workout-formats";
 
-type Draft = { with_students?: boolean; id: string; material_id: string; template: string; parameter: string; difficulty: string; title: string; status: string; note: string | null; body: { play?: { problem?: string; parts?: { t: string }[] }; expected_answer?: string; quality?: { concept?: string; rule?: string; misconception?: string; evidence?: string; why_it_matters?: string; critic?: { scores?: Record<string, number>; note?: string } | null } }; rubric: { steps?: { id: string; text: string; marks: number; answer?: { type?: string; correct?: unknown; options?: { id: string; text: string }[] } }[] } };
+type Draft = { with_students?: boolean; id: string; material_id: string; template: string; parameter: string; difficulty: string; title: string; status: string; note: string | null; body: { play?: { problem?: string; parts?: { t: string }[]; figure?: { svg: string; alt: string; label?: string } }; expected_answer?: string; quality?: { concept?: string; rule?: string; misconception?: string; evidence?: string; why_it_matters?: string; critic?: { scores?: Record<string, number>; note?: string } | null } }; rubric: { steps?: { id: string; text: string; marks: number; answer?: { type?: string; correct?: unknown; options?: { id: string; text: string }[] } }[] } };
 const stepAnswer = (a: NonNullable<NonNullable<Draft["rubric"]["steps"]>[number]["answer"]>) =>
   a.options ? a.options.filter((o) => String(a.correct) === o.id).map((o) => o.text).join(", ") || "see options" : Array.isArray(a.correct) ? a.correct.join(", ") : String(a.correct ?? "");
 
@@ -34,6 +37,8 @@ export default async function Materials() {
   const { data } = await supabase.rpc("materials_for_centre", { p_institution: mem.institutions.id });
   const items = (data as Item[] | null) ?? [];
   const files = await getAttachments(supabase, "material", items.map((i) => i.id));
+  const { data: fg } = await supabase.rpc("material_figures_for", { p_materials: items.map((i) => i.id) });
+  const figures = (fg as MaterialFigure[] | null) ?? [];
   const { data: dd } = await supabase.rpc("material_drafts_for", { p_materials: items.map((i) => i.id) });
   const drafts = (dd as Draft[] | null) ?? [];
   const { data: inst } = await supabase.from("institutions").select("ai_material_ok").eq("id", mem.institutions.id).maybeSingle();
@@ -64,9 +69,12 @@ export default async function Materials() {
                   {i.excerpt ? <p className="text-xs">{i.excerpt}…</p> : null}
                   <AttachmentList files={files[i.id] ?? []} revalidate="/c/materials" reader aiOn={aiOn} />
                   {(i.source === "platform" ? false : isOwner || (i.mine && i.status === "draft")) ? <AttachmentPicker kind="material" parent={i.id} /> : null}
+                  {i.source !== "platform" ? <FiguresPanel figures={figures.filter((f) => f.material_id === i.id)} files={files[i.id] ?? []} aiOn={Boolean(aiOn)} canEdit={isOwner || (i.mine && i.status === "draft")} /> : null}
                   {i.source !== "platform" ? (
                     <DraftMaker
                       materialId={i.id}
+                      files={files[i.id] ?? []}
+                      figureCount={figures.filter((f) => f.material_id === i.id).length}
                       blocked={i.status !== "approved" ? "Practice drafts open up once this material is approved." : !aiOn ? (isOwner ? "Switch outside AI on in the Centre page (\"Outside AI for your material\"), then this button works." : "The centre owner needs to switch outside AI on first.") : undefined}
                     />
                   ) : null}
@@ -78,7 +86,7 @@ export default async function Materials() {
                           const f = FORMATS.find((x) => x.code === d.template);
                           return (
                             <li key={d.id} className="text-xs">
-                              <p className="font-medium">{d.title} <span className="font-normal text-muted">· {f?.name} trains {f?.skill} {f?.skillName} · {d.status === "draft" ? "waiting for review" : d.status === "approved" ? (d.with_students ? "with your students" : "approved") : "rejected"}</span></p>
+                              <p className="font-medium">{d.title} <span className="font-normal text-muted">· {f?.name} trains {f?.skill} {f?.skillName}{d.body.play?.figure ? " · with a figure" : ""} · {d.status === "draft" ? "waiting for review" : d.status === "approved" ? (d.with_students ? "with your students" : "approved") : "rejected"}</span></p>
                               {d.body.quality?.concept ? (
                                 <div className="mt-1 rounded-md bg-slate-50 p-2 text-muted">
                                   <p><b className="text-foreground">Tests:</b> {d.body.quality.concept}</p>
@@ -89,6 +97,10 @@ export default async function Materials() {
                                 </div>
                               ) : <p className="mt-1 text-muted">Older draft, made before the quality checks. Look closely, or reject it.</p>}
                               <details><summary className="cursor-pointer text-accent underline">Check the answers</summary>
+                                {d.body.play?.figure?.svg ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={svgDataUrl(d.body.play.figure.svg)} alt={d.body.play.figure.alt} className="mt-1 h-32 rounded border border-line bg-white object-contain p-1" />
+                                ) : null}
                                 {d.body.play?.problem ? <p className="mt-1">{d.body.play.problem}</p> : null}
                                 {d.body.play?.parts ? <p className="mt-1">{d.body.play.parts.map((p) => p.t).join(" ")}</p> : null}
                                 <ol className="mt-1 list-decimal pl-4">

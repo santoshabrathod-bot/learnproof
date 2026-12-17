@@ -4,7 +4,21 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { answerStep, finishWorkout, openHint } from "@/app/actions/workout";
 import { Button, Card, Notice, inputClass } from "@/components/ui";
+import { svgDataUrl } from "@/lib/svg-safe";
 import type { StepResult, WorkoutStep, WorkoutView } from "@/lib/workout-types";
+
+function Figure({ view }: { view: WorkoutView }) {
+  const f = view.play.figure;
+  if (!f?.svg) return null;
+  // Shown as an image, so a drawing can never run anything.
+  return (
+    <figure className="mb-3 rounded-lg border border-line bg-white p-3">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={svgDataUrl(f.svg)} alt={f.alt} className="mx-auto max-h-64 w-full object-contain" />
+      {f.label ? <figcaption className="mt-1 text-center text-xs text-muted">{f.label}</figcaption> : null}
+    </figure>
+  );
+}
 
 function Passage({ view, step, picked, onPick }: { view: WorkoutView; step: WorkoutStep | undefined; picked: number[]; onPick: (i: number) => void }) {
   const parts = view.play.parts;
@@ -127,6 +141,7 @@ export function WorkoutPlayer({ initial, base }: { initial: WorkoutView; base: s
         <Notice tone="info">This workout is a draft that a teacher has not reviewed yet.</Notice>
       ) : null}
       <Card>
+        <Figure view={view} />
         <Passage view={view} step={step} picked={picked} onPick={toggle} />
         <ol className="mt-5 space-y-5">
           {view.steps

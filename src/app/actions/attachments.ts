@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { extractPdfText } from "@/lib/pdf-text";
 import { pdfPageCount, pdfSlice } from "@/lib/pdf-pages";
-import { readPagesWithVision } from "@/lib/ai";
+import { findFiguresWithVision, readPagesWithVision } from "@/lib/ai";
+import { parseFigures } from "@/lib/figures";
 import { SCAN_MAX_PAGES, SCAN_PAGES_PER_CALL } from "@/lib/attachments";
 
 type Kind = "material" | "paper";
@@ -100,4 +101,53 @@ export async function saveAttachmentText(id: string, text: string): Promise<bool
   const { error } = await supabase.rpc("attachment_set_text", { p_id: id, p_text: text });
   revalidatePath("/c/materials");
   return !error;
+}
+
+// Looks at a few pages of a PDF or photo and saves the figures found, redrawn as safe drawings the owner can check.
+// The database checks the caller and the centre's AI switch and logs the send. `from` is the first page of this group.
+export async function captureFiguresChunk(id: string, from: number): Promise<{ ok: boolean; found: number; pages: number; message?: string }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("attachment_ai_read", { p_id: id });
+  if (error || !data) {
+    return { ok: false, found: 0, pages: 0, message: error?.message && !error.message.includes("not allowed") ? error.message : "You cannot read this file with AI." };
+  }
+  const f = data as { path: string; mime: string };
+  const { data: blob, error: e2 } = await supabase.storage.from("centre-files").download(f.path);
+  if (e2 || !blob) return { ok: false, found: 0, pages: 0, message: "Could not open the file." };
+  let bytes: Uint8Array = new Uint8Array(await blob.arrayBuffer());
+  let pages = 1;
+  let sent = 1;
+  try {
+    if (f.mime === "application/pdf") {
+      pages = await pdfPageCount(bytes);
+      const to = Math.min(from + SCAN_PAGES_PER_CALL - 1, SCAN_MAX_PAGES, pages);
+      sent = to - from + 1;
+      bytes = await pdfSlice(bytes, from, to);
+    } else if (f.mime !== "image/png" && f.mime !== "image/jpeg") {
+      return { ok: false, found: 0, pages: 0, message: "Only PDFs and photos can be searched for figures." };
+    }
+    if (from === 1) await supabase.rpc("material_figures_reset", { p_attachment: id });
+    const reply = await findFiguresWithVision({ mime: f.mime, base64: Buffer.from(bytes).toString("base64") });
+    const figs = parseFigures(reply, from, sent);
+    let saved = 0;
+    for (const g of figs) {
+      const { error: e3 } = await supabase.rpc("material_figure_add", { p_attachment: id, p_page: g.page, p_label: g.label, p_caption: g.caption, p_svg: g.svg });
+      if (e3) {
+        if (/60 figures/.test(e3.message)) return { ok: false, found: saved, pages, message: e3.message };
+        continue;
+      }
+      saved++;
+    }
+    revalidatePath("/c/materials");
+    return { ok: true, found: saved, pages };
+  } catch (e) {
+    console.error("captureFiguresChunk failed", e instanceof Error ? e.message : e);
+    return { ok: false, found: 0, pages, message: e instanceof Error && e.message.startsWith("The AI service") ? e.message : "These pages could not be searched for figures." };
+  }
+}
+
+export async function removeFigure(id: string) {
+  const supabase = await createClient();
+  await supabase.rpc("material_figure_remove", { p_id: id });
+  revalidatePath("/c/materials");
 }

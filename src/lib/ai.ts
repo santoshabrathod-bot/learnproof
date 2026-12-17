@@ -142,10 +142,10 @@ const GOOD_BAD = "Every item must (1) test ONE real idea of the chapter that the
 export type PlanReply = { text: string; model: string };
 
 // Stage 1: reads a large part of the material and picks the substantive concepts, with the misconception, a real-life hook and a quote.
-export async function planConcepts(r: { classLevel: number; title: string; material: string }): Promise<PlanReply> {
+export async function planConcepts(r: { classLevel: number; title: string; material: string; figures?: { id: string; label: string; caption: string; page: number }[] }): Promise<PlanReply> {
   const text = await ask(
-    "You are a senior CBSE teacher planning practice for a pupil. Read the material and choose up to 8 SUBSTANTIVE concepts: rules, conditions, relationships or procedures a pupil must understand (not headings, not page or figure labels, not trivia, not the chapter's introduction chatter). Spread them across the whole material, not only the beginning. For each concept give: name (the idea, 5 to 15 words), rule (the fact or rule in one sentence), misconception (the believable wrong idea a pupil often holds), hook (a real situation a 12-year-old knows where it matters), evidence (an exact quote of 1 to 2 sentences copied word for word from the material that states the rule). Then assign each of the six formats to the concept that suits it best, using each concept at most twice: brain_dump (a concept with several key terms), mythbuster (a concept with a clear misconception), domino_chain (a concept with an ordered argument or procedure), mission_simulator (a concept that is used in real life), sniper_mode (a concept explained in a descriptive passage), unscaffold_ladder (a concept with multi-step use). Reply with one JSON object only: {\"concepts\":[{\"name\":\"\",\"rule\":\"\",\"misconception\":\"\",\"hook\":\"\",\"evidence\":\"\"}],\"assignments\":{\"brain_dump\":0,\"mythbuster\":1,...}} where the numbers are positions in concepts.",
-    { class: r.classLevel, title: r.title, material: r.material.slice(0, 60000) },
+    "You are a senior CBSE teacher planning practice for a pupil. Read the material and choose up to 8 SUBSTANTIVE concepts: rules, conditions, relationships or procedures a pupil must understand (not headings, not page or figure labels, not trivia, not the chapter's introduction chatter). Spread them across the whole material, not only the beginning. For each concept give: name (the idea, 5 to 15 words), rule (the fact or rule in one sentence), misconception (the believable wrong idea a pupil often holds), hook (a real situation a 12-year-old knows where it matters), evidence (an exact quote of 1 to 2 sentences copied word for word from the material that states the rule), and figure_ids (ids from the figures list below that show or support this concept; [] if none or no list). Then assign each of the six formats to the concept that suits it best, using each concept at most twice: brain_dump (a concept with several key terms), mythbuster (a concept with a clear misconception), domino_chain (a concept with an ordered argument or procedure), mission_simulator (a concept that is used in real life), sniper_mode (a concept explained in a descriptive passage), unscaffold_ladder (a concept with multi-step use). Reply with one JSON object only: {\"concepts\":[{\"name\":\"\",\"rule\":\"\",\"misconception\":\"\",\"hook\":\"\",\"evidence\":\"\",\"figure_ids\":[]}],\"assignments\":{\"brain_dump\":0,\"mythbuster\":1,...}} where the numbers are positions in concepts.",
+    { class: r.classLevel, title: r.title, material: r.material.slice(0, 60000), ...(r.figures?.length ? { figures: r.figures } : {}) },
     3500,
   );
   return { text, model: AI_MODEL };
@@ -154,6 +154,7 @@ export async function planConcepts(r: { classLevel: number; title: string; mater
 export async function writeMaterialDraft(r: {
   template: string; classLevel: number; title: string; material: string; difficulty: string;
   concept?: { name: string; rule: string; misconception: string; hook: string; evidence: string };
+  figures?: { id: string; label: string; caption: string }[];
   feedback?: string;
 }): Promise<{ text: string; model: string }> {
   const shape = SHAPES[r.template];
@@ -161,17 +162,17 @@ export async function writeMaterialDraft(r: {
   const system =
     "You write one practice item for a CBSE school student from the teaching material given, for a teacher to review. Use only facts that the material states. Every answer must be correct and checkable from the material. Keep language simple and kind; never mention scores or grades. " + GOOD_BAD + " " + (QUALITY[r.template] ?? "") +
     " Reply with a single JSON object and nothing else, with these keys: title, expected_answer, play, steps, hint_ladder, why_it_matters (one sentence a pupil would find interesting about why this idea matters). Every step needs id (lowercase letters, digits or underscore), text, marks, answer. Answer feedback is {\"right\":\"..\",\"wrong\":\"..\",\"reveal\":\"..\"} unless the options carry their own feedback; feedback must explain WHY, not only say right or wrong. If the material is not about numbers, use an mcq step (2 to 4 options, a correct option id, feedback) wherever the format below shows a fraction step, except in sniper_mode and brain_dump. In sniper_mode the final step may be an mcq or text step instead of a fraction. Every step needs its own answer object with a type, and every answer needs a feedback object with right and wrong text (except mcq options that carry credit and feedback). expected_answer is required. hint_ladder entries each name a step id and give 1 to 3 short hints that never state the answer; use [] if unsure. Format rules: " + shape +
-    " Here is a complete correct reply for this format, only to show the exact structure (its topic is different, write new content from the material): " + JSON.stringify(EXAMPLES[r.template]);
+    (r.figures?.length ? " FIGURES: the pupil can be shown one of the figures listed in the request (each has an id, a label and a caption that states what it shows with its printed labels and measurements). Use one ONLY when the picture is needed to answer well: a question about shapes, a labelled diagram, a circuit, a graph. If you use one, add a top-level key figure_id with that id, refer to it as \"the figure\" in the question, and make every answer follow from the caption's facts and the printed labels and measurements, never from how the drawing looks. If no figure is needed, omit figure_id and do not mention a figure or diagram. Never use a figure for brain_dump." : "") + " Here is a complete correct reply for this format, only to show the exact structure (its topic is different, write new content from the material): " + JSON.stringify(EXAMPLES[r.template]);
   const material = r.concept ? windowAround(r.material, r.concept.evidence) : r.material.slice(0, 12000);
-  const text = await ask(system, { class: r.classLevel, title: r.title, difficulty: r.difficulty, format: r.template, concept: r.concept, material, ...(r.feedback ? { fix_this: "A reviewer rejected your previous attempt for this reason: " + r.feedback + ". Write a better, different item." } : {}) }, 3500);
+  const text = await ask(system, { class: r.classLevel, title: r.title, difficulty: r.difficulty, format: r.template, concept: r.concept, material, ...(r.figures?.length ? { figures: r.figures } : {}), ...(r.feedback ? { fix_this: "A reviewer rejected your previous attempt for this reason: " + r.feedback + ". Write a better, different item." } : {}) }, 3500);
   return { text, model: AI_MODEL };
 }
 
 // Stage 3: a second, strict reviewer scores the item. It sees the item and the quoted material, never any pupil data.
-export async function critiqueDraft(r: { template: string; classLevel: number; item: unknown; concept: { name: string; rule: string; misconception: string; evidence: string } }): Promise<string> {
+export async function critiqueDraft(r: { template: string; classLevel: number; item: unknown; figure?: string; concept: { name: string; rule: string; misconception: string; evidence: string } }): Promise<string> {
   return ask(
     "You are a strict, experienced CBSE teacher reviewing a practice item drafted by an assistant. Score each from 1 (poor) to 5 (excellent): tests_understanding (can it only be answered by understanding the concept, not by guessing or copying?), interesting (would a 12-year-old find it a real situation or a real puzzle, not a bare definition?), clear (is the wording clear and is every answer correct per the rule?), distractors (is each wrong option or tappable decoy a believable misconception rather than silly?), needs_material (does it truly test the quoted concept from the material rather than generic knowledge?). Be harsh: a trivial or generic item scores 1 or 2. Reply with one JSON object only: {\"scores\":{\"tests_understanding\":0,\"interesting\":0,\"clear\":0,\"distractors\":0,\"needs_material\":0},\"note\":\"one sentence saying what to fix, or what is strong\"}.",
-    { class: r.classLevel, format: r.template, concept: r.concept, item: r.item },
+    { class: r.classLevel, format: r.template, concept: r.concept, item: r.item, ...(r.figure ? { figure_shown_to_pupil: r.figure } : {}) },
     600,
   );
 }
@@ -225,6 +226,35 @@ export async function readPagesWithVision(file: { mime: string; base64: string }
   if (!res.ok) {
     const detail = (await res.text().catch(() => "")).slice(0, 200);
     console.error("vision read failed", res.status, detail);
+    throw new Error(`The AI service answered with an error (${res.status}).${/credit/i.test(detail) ? " The AI account may be out of credit." : ""}`);
+  }
+  const body = (await res.json()) as { content?: { type: string; text?: string }[] };
+  return body.content?.find((c) => c.type === "text")?.text ?? "";
+}
+
+// ---------- Figures: look at the pages and redraw each diagram as a simple SVG ----------
+// Same rules as reading a scan: only these pages, only if the owner switched outside AI on. The drawings are cleaned on our side
+// (svg-safe) and the owner sees each one and can remove it. A figure that is too complex to redraw faithfully is skipped.
+export async function findFiguresWithVision(file: { mime: string; base64: string }): Promise<string> {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) throw new Error("not configured");
+  const block = file.mime === "application/pdf"
+    ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: file.base64 } }
+    : { type: "image", source: { type: "base64", media_type: file.mime, data: file.base64 } };
+  const instruction =
+    "These pages are from a school textbook or worksheet. Find every FIGURE that carries meaning for a question: geometry figures, labelled diagrams, circuit diagrams, number lines, graphs, charts, tables drawn as pictures, maps of ideas. Skip photographs, cartoons, decorations, logos and page borders. " +
+    "Redraw each one as a clean, simple SVG that keeps what matters: the shapes, their relative sizes and positions, every printed label, letter, measurement and mark (tick marks, right-angle squares, arrows, units). Use only these elements: svg, g, line, polyline, polygon, rect, circle, ellipse, path, text. The svg must have viewBox=\"0 0 240 160\" (or another viewBox with similar proportions), black strokes (stroke-width 2) on a transparent background, fill=\"none\" unless a fill carries meaning, and text with font-size 12 or more. No scripts, no styles, no images. " +
+    "Do not guess: if a figure is too complex or too unclear to redraw faithfully, leave it out. Do not invent labels or measurements that are not printed. " +
+    "Reply with one JSON object only: {\"figures\":[{\"page\":1,\"label\":\"Fig. 12.4 (as printed, or a short name if unnumbered)\",\"caption\":\"one or two sentences saying what the figure shows, with its labels and measurements\",\"svg\":\"<svg ...>...</svg>\"}]} where page is 1 for the first page sent, 2 for the second. If there is no usable figure reply {\"figures\":[]}.";
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({ model: AI_MODEL, max_tokens: 8000, messages: [{ role: "user", content: [block, { type: "text", text: instruction }] }] }),
+    signal: AbortSignal.timeout(100_000),
+  });
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => "")).slice(0, 200);
+    console.error("figure capture failed", res.status, detail);
     throw new Error(`The AI service answered with an error (${res.status}).${/credit/i.test(detail) ? " The AI account may be out of credit." : ""}`);
   }
   const body = (await res.json()) as { content?: { type: string; text?: string }[] };
