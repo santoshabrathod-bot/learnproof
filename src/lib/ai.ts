@@ -2,6 +2,7 @@ import "server-only";
 import type { ReviewItem } from "@/lib/assessment";
 import { FEEDBACK_PROMPT_VERSION, checkFeedback } from "@/lib/feedback-check";
 import { EXAMPLES } from "@/lib/draft-examples";
+import { windowAround } from "@/lib/draft-quality";
 
 export const AI_MODEL = process.env.AI_MODEL || "claude-sonnet-5-5";
 
@@ -68,7 +69,7 @@ export { FEEDBACK_PROMPT_VERSION };
 // Nothing about any student is sent: only the curriculum topic and the format.
 const SHAPES: Record<string, string> = {
   sniper_mode:
-    'play: {"parts":[{"t":"text"},{"t":"a number or phrase","pick":true},...],"units":["cups","litres","eggs"]}. Mark the numbers that are NOT needed (noise) as pick:true. steps: first {"id":"read","text":"Tap the parts that do not help, then pick the unit of the answer.","marks":2,"retry":true,"answer":{"type":"index_set","correct":[indexes of the noise parts],"unit":"<one of play.units>","feedback":{"right":"..","wrong":".."}}}, then {"id":"solve","marks":2,"requires":"read","answer":{"type":"fraction","correct":"a/b","feedback":{"right":"..","wrong":"..","reveal":".."}}}.',
+    'play: {"parts":[{"t":"text"},{"t":"a number or phrase","pick":true},...],"units":["cups","litres","eggs"]}. Mark the details that are NOT needed (plausible decoys from the same scenario) as pick:true. steps: first {"id":"read","text":"Tap the parts that do not help, then pick the unit of the answer.","marks":2,"retry":true,"answer":{"type":"index_set","correct":[indexes of the noise parts],"unit":"<one of play.units>","feedback":{"right":"..","wrong":".."}}}, then {"id":"solve","marks":2,"requires":"read","answer":{"type":"fraction","correct":"a/b","feedback":{"right":"..","wrong":"..","reveal":".."}}}.',
   mythbuster:
     'play: {"parts":[{"t":"..."},{"t":"the faulty phrase","pick":true},{"t":"..."}]} (a pupil\'s wrong claim split into parts, only the claim phrases are pick:true). steps: "phrase" {"type":"span","correct":<index of faulty part>}, "reason" {"type":"mcq","options":[{"id":"a","text":".."},...3 options],"correct":"a"} requires phrase, and "patch" {"type":"fraction","correct":"a/b"} requires reason. Every step has retry:true except patch.',
   domino_chain:
@@ -107,30 +108,72 @@ export async function writeContentDraft(r: DraftRequest): Promise<{ text: string
   return { text, model: AI_MODEL };
 }
 
-// Draft one practice item from a centre's approved material. Only the material text, the class and the format are sent:
-// no names, no marks, no child's answer. Allowed only when the centre owner switched outside AI on (the database checks).
-export async function writeMaterialDraft(r: { template: string; classLevel: number; title: string; material: string; difficulty: string }): Promise<{ text: string; model: string }> {
+// ---------- Practice items from a centre's approved material ----------
+// Only the material text (or a window of it), the class and the format are sent: no names, no marks, no child's answer.
+// Allowed only when the centre owner switched outside AI on (the database checks and logs it).
+async function ask(system: string, user: unknown, maxTokens: number): Promise<string> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) throw new Error("not configured");
-  const shape = SHAPES[r.template];
-  if (!shape) throw new Error("unknown template");
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({
-      model: AI_MODEL,
-      max_tokens: 3000,
-      system:
-        "You write one short practice item for a CBSE school student from the teaching material given, for a teacher to review. Use only facts that the material states. Every answer must be correct and checkable from the material. Keep language simple and kind; never mention scores or grades. Reply with a single JSON object and nothing else, with these keys: title, expected_answer, play, steps, hint_ladder. Every step needs id (lowercase letters, digits or underscore), text, marks, answer. Answer feedback is {\"right\":\"..\",\"wrong\":\"..\",\"reveal\":\"..\"} unless the options carry their own feedback. If the material is not about numbers, use an mcq step (2 to 4 options, a correct option id, feedback) wherever the format below shows a fraction step, except in sniper_mode and brain_dump. Every step needs its own answer object with a type, and every answer needs a feedback object with right and wrong text (except mcq options that carry credit and feedback). expected_answer is required. hint_ladder entries each name a step id and give 1 to 3 short hints that never state the answer; use [] if unsure. Format rules: " + shape + " Here is a complete correct reply for this format about another topic. Use the same keys and the same structure exactly, but write new content from the material: " + JSON.stringify(EXAMPLES[r.template]),
-      messages: [{ role: "user", content: JSON.stringify({ class: r.classLevel, title: r.title, difficulty: r.difficulty, format: r.template, material: r.material.slice(0, 12000) }) }],
-    }),
-    signal: AbortSignal.timeout(60_000),
+    body: JSON.stringify({ model: AI_MODEL, max_tokens: maxTokens, system, messages: [{ role: "user", content: typeof user === "string" ? user : JSON.stringify(user) }] }),
+    signal: AbortSignal.timeout(55_000),
   });
   if (!res.ok) throw new Error(`model request failed (${res.status})`);
   const body = (await res.json()) as { content?: { type: string; text?: string }[] };
   const text = body.content?.find((c) => c.type === "text")?.text ?? "";
   if (!text) throw new Error("empty model reply");
+  return text;
+}
+
+// What a good item is, per format. Each says what is tested, what the wrong answers must be, and gives a weak and a strong case.
+const QUALITY: Record<string, string> = {
+  brain_dump: "BRAIN DUMP (Recall). A good item asks for the key terms, facts and rules of ONE concept from the chapter, in a situation (\"You have 60 seconds: tell a friend everything about ...\"). The groups are the 6 ideas that really matter (rule words, names, symbols, conditions), each with synonyms a pupil might type. WEAK: a list of generic words of the whole chapter, or words like figure or page. STRONG: the 6 things you must say to explain this concept.",
+  mythbuster: "MYTHBUSTER (Concept Clarity). The claim is the exact wrong idea a real pupil believes (the concept's misconception), written in a pupil's voice with a short reason that sounds convincing. The reason options must be believable: one correct, the others each a different tempting confusion. WEAK: an obviously silly claim, or a true statement. STRONG: a claim that is half right, so a pupil must find which part fails and why.",
+  domino_chain: "DOMINO CHAIN (Logical Reasoning). The tiles are the steps of a real argument or procedure from the material, where each step causes the next and swapping two steps breaks the logic. WEAK: steps that can go in any order, or a story. STRONG: a proof-like chain a pupil can only order by understanding why each step follows.",
+  mission_simulator: "MISSION SIMULATOR (Application). A real situation a 12-year-old knows (sport, cooking, cricket, tiles, phones, shopping, school), where they must USE the concept to decide. Each wrong option is a tempting wrong decision with a visible consequence. WEAK: a definition question wearing a costume. STRONG: a decision that needs the rule and fails without it.",
+  sniper_mode: "SNIPER MODE (Comprehension). The passage is a short realistic scenario or paragraph with a clear question. The tappable parts are plausible-looking details from the SAME scenario that do not matter for the answer (a colour, a brand, a date, a measurement of something irrelevant). Never tap page numbers, figure numbers or labels of the book. The final question must depend on the details that stay. WEAK: noise that is obviously unrelated. STRONG: a detail that looks important but is not, while a detail that looks small is decisive.",
+  unscaffold_ladder: "UN-SCAFFOLD LADDER (Independent problem solving). One genuine problem a pupil must solve alone, needing two or three ideas of the concept together. The guided rungs then break it down into smaller questions. WEAK: a one-step recall with the answer in the stem. STRONG: a problem where the first move is not given and wrong first moves are tempting."
+};
+
+const GOOD_BAD = "Every item must (1) test ONE real idea of the chapter that the chosen concept names, (2) be answerable only by someone who understands it: guessing, picking the longest option or copying the book's sentence must not work, (3) make every wrong option a believable misconception, (4) be interesting to a 12-year-old: a situation, a claim to challenge or a decision, not a bare definition, (5) be fully clear and correct from the material given. Never copy the book's worked example or numbers directly; make a new case. A title names the idea or situation in 3 to 8 words (good: \"Does covering one way prove congruent?\", weak: \"Congruence quiz\"). Do not use yes/no or true/false as the main question. Never use page numbers, figure numbers or exercise numbers as content.";
+
+export type PlanReply = { text: string; model: string };
+
+// Stage 1: reads a large part of the material and picks the substantive concepts, with the misconception, a real-life hook and a quote.
+export async function planConcepts(r: { classLevel: number; title: string; material: string }): Promise<PlanReply> {
+  const text = await ask(
+    "You are a senior CBSE teacher planning practice for a pupil. Read the material and choose up to 8 SUBSTANTIVE concepts: rules, conditions, relationships or procedures a pupil must understand (not headings, not page or figure labels, not trivia, not the chapter's introduction chatter). Spread them across the whole material, not only the beginning. For each concept give: name (the idea, 5 to 15 words), rule (the fact or rule in one sentence), misconception (the believable wrong idea a pupil often holds), hook (a real situation a 12-year-old knows where it matters), evidence (an exact quote of 1 to 2 sentences copied word for word from the material that states the rule). Then assign each of the six formats to the concept that suits it best, using each concept at most twice: brain_dump (a concept with several key terms), mythbuster (a concept with a clear misconception), domino_chain (a concept with an ordered argument or procedure), mission_simulator (a concept that is used in real life), sniper_mode (a concept explained in a descriptive passage), unscaffold_ladder (a concept with multi-step use). Reply with one JSON object only: {\"concepts\":[{\"name\":\"\",\"rule\":\"\",\"misconception\":\"\",\"hook\":\"\",\"evidence\":\"\"}],\"assignments\":{\"brain_dump\":0,\"mythbuster\":1,...}} where the numbers are positions in concepts.",
+    { class: r.classLevel, title: r.title, material: r.material.slice(0, 60000) },
+    3500,
+  );
   return { text, model: AI_MODEL };
+}
+
+export async function writeMaterialDraft(r: {
+  template: string; classLevel: number; title: string; material: string; difficulty: string;
+  concept?: { name: string; rule: string; misconception: string; hook: string; evidence: string };
+  feedback?: string;
+}): Promise<{ text: string; model: string }> {
+  const shape = SHAPES[r.template];
+  if (!shape) throw new Error("unknown template");
+  const system =
+    "You write one practice item for a CBSE school student from the teaching material given, for a teacher to review. Use only facts that the material states. Every answer must be correct and checkable from the material. Keep language simple and kind; never mention scores or grades. " + GOOD_BAD + " " + (QUALITY[r.template] ?? "") +
+    " Reply with a single JSON object and nothing else, with these keys: title, expected_answer, play, steps, hint_ladder, why_it_matters (one sentence a pupil would find interesting about why this idea matters). Every step needs id (lowercase letters, digits or underscore), text, marks, answer. Answer feedback is {\"right\":\"..\",\"wrong\":\"..\",\"reveal\":\"..\"} unless the options carry their own feedback; feedback must explain WHY, not only say right or wrong. If the material is not about numbers, use an mcq step (2 to 4 options, a correct option id, feedback) wherever the format below shows a fraction step, except in sniper_mode and brain_dump. In sniper_mode the final step may be an mcq or text step instead of a fraction. Every step needs its own answer object with a type, and every answer needs a feedback object with right and wrong text (except mcq options that carry credit and feedback). expected_answer is required. hint_ladder entries each name a step id and give 1 to 3 short hints that never state the answer; use [] if unsure. Format rules: " + shape +
+    " Here is a complete correct reply for this format, only to show the exact structure (its topic is different, write new content from the material): " + JSON.stringify(EXAMPLES[r.template]);
+  const material = r.concept ? windowAround(r.material, r.concept.evidence) : r.material.slice(0, 12000);
+  const text = await ask(system, { class: r.classLevel, title: r.title, difficulty: r.difficulty, format: r.template, concept: r.concept, material, ...(r.feedback ? { fix_this: "A reviewer rejected your previous attempt for this reason: " + r.feedback + ". Write a better, different item." } : {}) }, 3500);
+  return { text, model: AI_MODEL };
+}
+
+// Stage 3: a second, strict reviewer scores the item. It sees the item and the quoted material, never any pupil data.
+export async function critiqueDraft(r: { template: string; classLevel: number; item: unknown; concept: { name: string; rule: string; misconception: string; evidence: string } }): Promise<string> {
+  return ask(
+    "You are a strict, experienced CBSE teacher reviewing a practice item drafted by an assistant. Score each from 1 (poor) to 5 (excellent): tests_understanding (can it only be answered by understanding the concept, not by guessing or copying?), interesting (would a 12-year-old find it a real situation or a real puzzle, not a bare definition?), clear (is the wording clear and is every answer correct per the rule?), distractors (is each wrong option or tappable decoy a believable misconception rather than silly?), needs_material (does it truly test the quoted concept from the material rather than generic knowledge?). Be harsh: a trivial or generic item scores 1 or 2. Reply with one JSON object only: {\"scores\":{\"tests_understanding\":0,\"interesting\":0,\"clear\":0,\"distractors\":0,\"needs_material\":0},\"note\":\"one sentence saying what to fix, or what is strong\"}.",
+    { class: r.classLevel, format: r.template, concept: r.concept, item: r.item },
+    600,
+  );
 }
 
 // ---------- Papers: draft solved answers ----------

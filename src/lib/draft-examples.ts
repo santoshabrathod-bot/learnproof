@@ -5,7 +5,7 @@ const fb = (right: string, wrong: string, reveal?: string) => ({ right, wrong, .
 
 export const EXAMPLES: Record<string, Json> = {
   brain_dump: {
-    title: "Circuit words dump",
+    title: "Everything about a closed circuit",
     expected_answer: "cell, bulb, wire, switch, closed circuit, conductor",
     play: { problem: "You have 60 seconds. Type every word or fact you remember about electric circuits. Separate them with commas." },
     steps: [{ id: "dump", text: "Type what you remember. Use commas between items.", marks: 4, answer: { type: "recall", pass: 0.6, groups: [["cell", "battery"], ["bulb", "lamp"], ["wire", "wires"], ["switch"], ["closed circuit", "complete circuit"], ["conductor", "conductors"]], feedback: fb("Great recall. You named most of the key ideas.", "Some key words are missing. Look at the list shown and try again later.") } }],
