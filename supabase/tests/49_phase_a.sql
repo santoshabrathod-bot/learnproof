@@ -102,12 +102,19 @@ reset role;
 -- ===== consent log =====
 select set_config('request.jwt.claim.sub', :'par', false);
 set role authenticated;
+-- consent_state is internal only (P0-04), so its answers are read as the server.
+reset role;
 select t.ok(consent_state(:'ca', 'ai_evaluation'), 'AI feedback consent is on from sign-up');
 select t.ok(not consent_state(:'ca', 'report_link'), 'a new purpose is off until the parent turns it on');
+set role authenticated;
 select set_consent(:'ca', 'report_link', 'granted', :'pv');
+reset role;
 select t.ok(consent_state(:'ca', 'report_link'), 'parent turns a choice on');
+set role authenticated;
 select set_consent(:'ca', 'report_link', 'withdrawn', :'pv');
+reset role;
 select t.ok(not consent_state(:'ca', 'report_link'), 'withdrawal takes effect straight away');
+set role authenticated;
 select t.ok((select count(*) = 2 from consent_records where student_id = :'ca' and purpose = 'report_link'), 'both decisions stay in the log');
 select t.fails(format($$select set_consent(%L, 'platform_use', 'withdrawn', %L)$$, :'ca', :'pv'), 'platform use is not changed here');
 select t.fails(format($$select set_consent(%L, 'report_link', 'granted', 'old-version')$$, :'ca'), 'an out of date notice is rejected');
